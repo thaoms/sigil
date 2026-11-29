@@ -57,7 +57,9 @@ function date() return "2026-11-20 12:00:00" end
 SlashCmdList = {}
 SOUNDKIT = {}
 function PlaySound() end
-C_Timer = { After = function(_, fn) fn() end }
+-- Timers run at once, but the clock moves on by their delay first, so a
+-- callback that checks the time sees it has passed.
+C_Timer = { After = function(seconds, fn) clock = clock + (seconds or 0); fn() end }
 C_Secrets = { ShouldAurasBeSecret = function() return world.combat end }
 Enum = { SpellBookSpellBank = { Player = 0 } }
 Settings = { RegisterCanvasLayoutCategory = function() return {} end, RegisterAddOnCategory = function() end }
@@ -366,6 +368,23 @@ ns.Game.tracker:castSeal("command", clock); ns.Game.tracker.stacks, ns.Game.trac
 fire("PLAYER_DEAD"); tick(0.1)
 expect("death clears the seal", ns.Game.tracker.seal, nil)
 expect("death clears the stacks", ns.Game.tracker.stacks, 0)
+
+-- the after-fight check waits until the last swing has settled
+do
+  local plainAfter, queued, waited = C_Timer.After, nil, nil
+  C_Timer.After = function(seconds, fn) queued, waited = fn, seconds end
+  local compared = ns.Game.stats.compared or 0
+  ns.Game.swingAt = clock - 0.1
+  ns.Game.compareDue = true
+  fire("UNIT_AURA", "player")
+  expect("no after-fight check right after a swing", ns.Game.stats.compared or 0, compared)
+  expect("check waits out the rest of half a second", waited and math.floor(waited * 10 + 0.5), 4)
+  fire("UNIT_AURA", "player")
+  expect("only one wait is queued", ns.Game.stats.compared or 0, compared)
+  C_Timer.After = plainAfter
+  clock = clock + waited; queued()
+  expect("check runs once the swing has settled", ns.Game.stats.compared, compared + 1)
+end
 
 -- game-drawn stacks: the game's aura display fills the arcs itself
 expect("without the aura display nothing is built", ns.Native.ready, false)

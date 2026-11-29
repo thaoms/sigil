@@ -474,7 +474,25 @@ function Game.readBuffs()
   return real
 end
 
+-- The after-fight check waits until half a second after the last swing: an
+-- aura change right as combat ends can run it before the game has added
+-- that swing's stack (seen live in a group: counted x2, real x1).
+local SETTLE = 0.5
+
 function Game.syncBuffs()
+  if Game.compareDue and Game.swingAt then
+    local wait = Game.swingAt + SETTLE - GetTime()
+    if wait > 0 then
+      if not Game.settleQueued then
+        Game.settleQueued = true
+        C_Timer.After(wait, function()
+          Game.settleQueued = nil
+          if not Game.inCombat then Game.syncBuffs() end
+        end)
+      end
+      return
+    end
+  end
   local real = Game.readBuffs()
   if not real then return end
   local compare = Game.compareDue

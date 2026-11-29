@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The check of Sigil's count against your real stacks after a fight waits until half a second after your last swing. Live, it once ran in the same instant as the killing swing, before the game had added that stack, and reported a drift that wasn't there
+
 ## 0.2.3
 
 - The Exorcism mark no longer lights up on every mob where the game hides creature types (seen in Uldaman). It only shows when Sigil can see the target is undead or a demon
