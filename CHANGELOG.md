@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3
 
 - The Exorcism mark no longer lights up on every mob where the game hides creature types (seen in Uldaman). It only shows when Sigil can see the target is undead or a demon
 
