@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.4
 
 - The check of Sigil's count against your real stacks after a fight waits until half a second after your last swing. Live, it once ran in the same instant as the killing swing, before the game had added that stack, and reported a drift that wasn't there
 
