@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Exorcism mark no longer lights up on every mob where the game hides creature types (seen in Uldaman). It only shows when Sigil can see the target is undead or a demon
+
 ## 0.2.2
 
 - Exorcism is out of the Attack macro and gets its own key and a mark on undead and demons, judged by the target's creature type. Below Holy Strike in the macro it never went off: Holy Strike either fires or, on cooldown, stops the press

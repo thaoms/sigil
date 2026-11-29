@@ -216,23 +216,31 @@ end
 function Game.howUsable(liveTarget) return Game.gatedUsable("how", liveTarget) end
 
 -- Exorcism: the target's creature type decides (3 Demon, 6 Undead), as the
--- Paladin Toolkit does. Live, waiting for the game to refuse it first never
--- happened in an undead-only zone. The "usable" gate is the fallback when
--- the type can't be read.
+-- Paladin Toolkit does. The game's "usable" answer ignores the target's type
+-- (live in Uldaman it said yes on every mob), so it can't stand in. When the
+-- type is hidden, as it is in some dungeons, a type read earlier for the same
+-- target still counts; with none, there is no mark.
 local EXORCISABLE = { [3] = true, [6] = true }
+Game.creatureSeen = {}
 function Game.exorcismUsable(liveTarget)
   if not liveTarget then return nil end
+  local guid = plain(try(UnitGUID, "target"))
   local _, id = try(UnitCreatureType, "target")
   id = plain(id)
   if type(id) == "number" then
-    if not EXORCISABLE[id] then return false end
-    return Game.usable("exorcism") ~= false
+    if guid then Game.creatureSeen[guid] = id end
+  else
+    id = guid and Game.creatureSeen[guid]
+    if not id then
+      if guid ~= Game.creatureUnreadFor then
+        Game.creatureUnreadFor = guid or true
+        Game.log("exorcism: target creature type hidden, no mark")
+      end
+      return nil
+    end
   end
-  if not Game.creatureUnreadLogged then
-    Game.creatureUnreadLogged = true
-    Game.log("exorcism: target creature type unreadable, falling back to the game's usable answer")
-  end
-  return Game.gatedUsable("exorcism", liveTarget)
+  if not EXORCISABLE[id] then return false end
+  return Game.usable("exorcism") ~= false
 end
 
 -- true when off cooldown (the global cooldown doesn't count), nil when unknown

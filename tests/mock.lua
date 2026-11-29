@@ -75,7 +75,7 @@ for i = 1, 12 do world.bindings["ACTIONBUTTON" .. i] = tostring(i % 10) end
 function UnitClass() return "Paladin", "PALADIN" end
 function UnitLevel() return 40 end
 function UnitName() return "Plains Boar" end
-function UnitGUID() return "Creature-0-1" end
+function UnitGUID() return world.guid or "Creature-0-1" end
 function UnitClassification() return world.classification or "normal" end
 function UnitExists(u) return (u == "target" and world.target) or false end
 function UnitCanAttack() return true end
@@ -488,9 +488,18 @@ expect("exorcism on a demon", ns.Game.view().usable.exorcism, true)
 world.creature = { "Undead", 6 }; world.cooling[29515] = nil; world.unusable = { [879] = true }
 expect("not when the game says it can't be cast", ns.Game.view().usable.exorcism, false)
 world.unusable = {}
+-- Uldaman: the type is hidden and the game's "usable" says yes on everything
+world.guid = "Creature-0-2"; world.creature = { nil, nil }
+expect("hidden type on a new target: no mark, even though usable says yes", ns.Game.view().usable.exorcism, nil)
+world.guid = "Creature-0-3"; world.creature = { "Undead", 6 }
+expect("type read for this target", ns.Game.view().usable.exorcism, true)
 world.creature = { nil, nil }
-expect("unreadable type falls back to the gate (none seen yet)", ns.Game.view().usable.exorcism, nil)
-world.creature = nil
+expect("hidden later: the type read earlier for the same target still counts", ns.Game.view().usable.exorcism, true)
+world.guid = "Creature-0-4"; world.creature = { "Humanoid", 7 }
+expect("a humanoid", ns.Game.view().usable.exorcism, false)
+world.creature = { nil, nil }
+expect("still a humanoid once hidden", ns.Game.view().usable.exorcism, false)
+world.guid, world.creature = nil, nil
 
 for _, line in ipairs(SigilCharDB.log) do
   if line:find("error") then failed = failed + 1; out("LOGGED " .. line) end
