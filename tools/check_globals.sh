@@ -6,7 +6,9 @@ cd "$(dirname "$0")/.."
 ALLOWED='"SLASH_SIGIL1" "SigilCharDB" "SigilDB" "Sigil_OnAddonCompartmentClick"'
 bad=0
 for f in $(find Sigil -name '*.lua' | sort); do
-  for name in $(luajit -bl "$f" | grep -oE 'GSET.*"[^"]+"' | grep -oE '"[^"]+"' | sort -u); do
+  # A listing that fails must fail the check, not read as "no globals".
+  listing="$(luajit -bl "$f")" || { echo "Could not list $f"; exit 1; }
+  for name in $(printf '%s\n' "$listing" | grep -oE 'GSET.*"[^"]+"' | grep -oE '"[^"]+"' | sort -u); do
     case " $ALLOWED " in
       *" $name "*) ;;
       *) echo "$f assigns the global $name"; bad=1 ;;

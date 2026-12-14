@@ -521,6 +521,9 @@ do
   expect("and given to the frame in its own units", at[3] .. "," .. at[4], "-300,-400")
   SlashCmdList.SIGIL("scale 1")
   expect("at another size the same place", at[3] .. "," .. at[4], "-150,-200")
+  ns.db.pos = { "TOPLEFT", "TOPLEFT", 40, -60, true }      -- as an older version saved a dragged halo
+  ns.Halo.applyLayout()
+  expect("a place saved on a corner is saved again from the centre", ns.db.pos[1] .. "," .. ns.db.pos[3] .. "," .. ns.db.pos[4], "CENTER,100,-100")
   f.SetPoint, f.GetScale, f.GetCenter, UIParent.GetCenter = nil, nil, nil, nil
   SlashCmdList.SIGIL("reset")
 end
