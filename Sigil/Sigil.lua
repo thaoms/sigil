@@ -75,7 +75,8 @@ end
 local idle = false          -- nothing to call: no fight and no target
 local function update()
   local d = Engine.decide(ns.Game.view(), ns.db)
-  idle = d.main.id == "idle"
+  -- a cooldown still being timed needs the fast rate to be measured well
+  idle = d.main.id == "idle" and not (ns.Game.castAt and next(ns.Game.castAt))
   ns.logConsecration(d)
   ns.Halo.render(d)
 end
@@ -95,7 +96,7 @@ local function onUpdate(_, dt)
   ns.Halo.animate(now)
   if ns.Game.wake then
     ns.Game.wake = nil
-  elseif elapsed < (idle and not ns.demo and IDLE or BUSY) then
+  elseif elapsed < (idle and not ns.demo and fails == 0 and IDLE or BUSY) then
     return
   end
   elapsed = 0
@@ -205,12 +206,16 @@ boot:SetScript("OnEvent", function(_, event, name)
     -- the automatic stun is gone: Hammer of Justice is always a manual key
     SigilCharDB.hojInMacro, SigilCharDB.sound, SigilCharDB.stun, SigilCharDB.exorcismGate = nil, nil, nil, nil
     -- Until 0.3.0 the halo's place was stored in its own scaled units, so
-    -- it moved when its size changed. Rewrite it once in screen units.
-    local pos, scale = SigilCharDB.pos, SigilCharDB.scale or 1
-    if type(pos) == "table" and not pos[5] then
-      pos[3], pos[4], pos[5] = (pos[3] or 0) * scale, (pos[4] or 0) * scale, true
-    elseif not pos and scale ~= 1 and SigilCharDB.setupDone then
-      SigilCharDB.pos = { "CENTER", "CENTER", 0, -150 * scale, true }
+    -- it moved when its size changed. Rewrite it in screen units, once:
+    -- `layout` says it has been done, so a place saved since is left alone.
+    if SigilCharDB.layout ~= 1 then
+      local pos, scale = SigilCharDB.pos, SigilCharDB.scale or 1
+      if type(pos) == "table" and not pos[5] then
+        pos[3], pos[4], pos[5] = (pos[3] or 0) * scale, (pos[4] or 0) * scale, true
+      elseif not pos and scale ~= 1 then
+        SigilCharDB.pos = { "CENTER", "CENTER", 0, -150 * scale, true }
+      end
+      SigilCharDB.layout = 1
     end
     ns.db = SigilCharDB
     return
