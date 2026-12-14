@@ -259,6 +259,17 @@ function Halo.applyLayout()
   local p = db.pos
   if p then
     f:SetPoint(p[1] or "CENTER", UIParent, p[2] or "CENTER", (p[3] or 0) / scale, (p[4] or 0) / scale)
+    -- A place saved by an older version hangs on a corner or an edge, which
+    -- would stay put on a resize while the centre moved. Now that the frame
+    -- is where it was, save that place again from its centre.
+    if p[1] ~= "CENTER" or p[2] ~= "CENTER" then
+      p = Halo.position(f)
+      if p[1] == "CENTER" and p[2] == "CENTER" then
+        db.pos = p
+        f:ClearAllPoints()
+        f:SetPoint("CENTER", UIParent, "CENTER", p[3] / scale, p[4] / scale)
+      end
+    end
   else
     f:SetPoint("CENTER", UIParent, "CENTER", 0, -150 / scale)
   end
