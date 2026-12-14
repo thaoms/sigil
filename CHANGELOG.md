@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+- The halo stays where you put it when you change its size. It used to shift, more the further it sat from the middle of the screen
+- The blessing reminder now works on a game client in any language. It only recognised blessings by their English name
+- With no fight and no target, Sigil does a quarter of the work it did; it wakes the moment a fight starts or you pick a target
+
+Known limits:
+
+- Not yet seen in the game: this version was checked with the tests and in a simulator
+
 ## 0.3.0
 
 - The halo is quieter. While all there is to press is Attack, the ring fades back and the name and reason lines go; the moment a seal is called it is back at full strength with its pulse and sound. Reminders and the side marks stay as they were. "Fade while attacking" in the options turns this off
