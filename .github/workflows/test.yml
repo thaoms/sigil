@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Engine tests
+        run: luajit tests/run.lua
+      - name: Whole addon against a fake client
+        run: luajit tests/mock.lua
+      - name: Version is the same everywhere
+        run: |
+          version="$(sed -n 's/^## Version: *//p' Sigil/Sigil.toc | tr -d '\r')"
+          grep -q "^Version $version," README.md || { echo "README.md does not say version $version"; exit 1; }
+          grep -q "^## $version\$" CHANGELOG.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
