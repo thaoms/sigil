@@ -7,6 +7,7 @@ local Setup = {}
 ns.Setup = Setup
 
 local W, ROW = 430, 30
+local ROWS = 10                  -- the longest list: two attack keys, both seals, the opener and five more
 
 local function panel(name, width, height)
   local f = CreateFrame("Frame", name, UIParent)
@@ -81,7 +82,7 @@ local HELP = {
 }
 
 function Setup.create()
-  local f = panel("SigilSetup", W, 490)
+  local f = panel("SigilSetup", W, 184 + ROWS * (ROW + 4))
   Setup.frame = f
   f.title:SetText("Sigil setup")
 
@@ -91,7 +92,7 @@ function Setup.create()
   f.intro:SetJustifyH("LEFT")
 
   f.rows = {}
-  for i = 1, 9 do
+  for i = 1, ROWS do
     local r = CreateFrame("Frame", nil, f)
     r:SetSize(W - 32, ROW)
     r:SetPoint("TOPLEFT", 16, -78 - (i - 1) * (ROW + 4))
@@ -196,6 +197,8 @@ function Setup.refresh()
     intro = "Two attack keys: press Judgement and Holy Strike on cooldown. The halo tells you when to press a seal."
   elseif Game.macroState == "later" or Game.macroState == nil then
     intro = "Setting up the Attack macro..."
+  elseif Game.macroState == "custom" then
+    intro = "You changed the Attack macro yourself, so Sigil leaves it alone. Type /sigil macro reset to get Sigil's version back."
   elseif Game.macroState == "failed" then
     intro = "Sigil couldn't create the Attack macro. Type /sigil macro to see its text and make it yourself, or switch to two attack keys in Options."
   else

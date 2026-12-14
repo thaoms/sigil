@@ -9,7 +9,7 @@ local CHOICES = {
   recover = { { "seal", "Seal of Wisdom" }, { "blessing", "Blessing of Wisdom reminder" }, { "both", "Both" } },
   aura = { { "any", "Any aura" }, { "ret_aura", "Retribution Aura" }, { "devo_aura", "Devotion Aura" }, { "conc_aura", "Concentration Aura" } },
   cue = { { "ready", "Ready check sound" }, { "warning", "Loud warning" }, { "click", "Soft click" }, { "off", "No sound" } },
-  pattern = { { "burst", "3 Command, 1 Righteousness" }, { "even", "3 Command, 3 Righteousness" } },
+  pattern = { { "burst", "3 main seal, 1 second" }, { "even", "3 main seal, 3 second" } },
   primary = { { "auto", "Automatic" }, { "command", "Seal of Command" }, { "righteousness", "Seal of Righteousness" } },
   secondary = { { "auto", "Automatic" }, { "righteousness", "Seal of Righteousness" }, { "command", "Seal of Command" },
     { "wisdom", "Seal of Wisdom" }, { "light", "Seal of Light" }, { "justice", "Seal of Justice" }, { "none", "None (one seal)" } },
@@ -21,6 +21,7 @@ local ROWS = {
   { "check", "locked", "Lock position", "Unlock to drag the halo." },
   { "check", "showWhy", "Show the reason line", "A short line under the halo saying why." },
   { "check", "onlyCombat", "Only when fighting", "Hide the halo when you have no target." },
+  { "check", "quiet", "Fade while attacking", "Faint ring and no text until a seal is called." },
   { "check", "weave", "Swap seals for Unsealed Wrath", "Turn off to stay on one seal." },
   { "cycle", "primary", "Main seal", "The seal you build stacks on first." },
   { "cycle", "secondary", "Second seal", "The seal you swap to." },
@@ -52,7 +53,14 @@ function Options.apply(key)
   local db = ns.db
   if key == "locked" or key == "scale" then ns.Halo.applyLayout() end
   if key == "minimap" then ns.MinimapButton.apply() end
-  if key == "debug" and not db.debug then db.log = {} end
+  if key == "debug" and not db.debug then
+    -- the fight details go; errors and count mismatches are always kept
+    local kept = {}
+    for _, line in ipairs(db.log or {}) do
+      if ns.Game.alwaysLogged(line) then kept[#kept + 1] = line end
+    end
+    db.log = kept
+  end
   if key == "cue" and db.cue ~= "off" then ns.Halo.playCue(db.cue) end
   if key == "hideErrors" and UIErrorsFrame then
     if db.hideErrors then pcall(UIErrorsFrame.UnregisterEvent, UIErrorsFrame, "UI_ERROR_MESSAGE")
@@ -117,17 +125,13 @@ function Options.create()
   size:SetPoint("TOPLEFT", 16, bottom)
   f.sizeText = size
   local function resize(by)
-    ns.db.scale = math.max(0.6, math.min(1.6, (ns.db.scale or 1) + by))
+    ns.db.scale = math.max(ns.Halo.MIN_SCALE, math.min(ns.Halo.MAX_SCALE, (ns.db.scale or 1) + by))
     Options.apply("scale")
     Options.refresh()
   end
-  local plus = ns.button(f, "+", 28, function() resize(0.1) end)
-  plus:SetPoint("TOPLEFT", 150, bottom + 4)
   local minus = ns.button(f, "-", 28, function() resize(-0.1) end)
-  minus:SetPoint("RIGHT", plus, "LEFT", -4, 0)
-  plus:ClearAllPoints()
-  minus:ClearAllPoints()
   minus:SetPoint("TOPLEFT", 120, bottom + 4)
+  local plus = ns.button(f, "+", 28, function() resize(0.1) end)
   plus:SetPoint("LEFT", minus, "RIGHT", 4, 0)
 
   local setup = ns.button(f, "Setup", 80, function() ns.Setup.show() end)

@@ -60,7 +60,7 @@ function Engine.decide(view, settings)
   local wantOpener = known.crusader and view.target and not view.crusaderDone
     and (opener == "always" or (opener == "elite" and view.elite))
 
-  local out = { mana = level, stacks = stacks, stored = stored, seal = seal, side = {}, marks = {} }
+  local out = { mana = level, stacks = stacks, stored = stored, seal = seal, enemies = view.enemies, side = {}, marks = {} }
   local active = view.combat or view.target
 
   local function seals()
@@ -146,7 +146,7 @@ function Engine.decide(view, settings)
     local why = "Keep attacking."
     if out.broke then
       why = "Not enough mana for a seal. Keep attacking."
-    elseif weave and seal == secondary and stored == primary and stacks > 0 then
+    elseif weave and stacks > 0 and ((seal == secondary and stored == primary) or (seal == primary and stored == secondary)) then
       why = "Your next swing releases the stacks."
     elseif weave and level == COMFORTABLE and (seal == primary or (seal == secondary and settings.pattern == "even")) then
       why = ("Building stacks: %d of 3."):format(stored == seal and stacks or 0)

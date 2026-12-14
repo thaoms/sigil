@@ -179,6 +179,8 @@ ns.Game.log("swing test"); expect("nothing is recorded with debug off", #SigilCh
 ns.Game.log("tick error: test"); expect("errors are always recorded", #SigilCharDB.log, 1)
 SigilCharDB.log = {}; ns.db.debug = true
 ns.db.pattern = "burst"      -- the fight below plays the 3-and-1 pattern
+expect("fading while attacking is on by default", ns.db.quiet, true)
+ns.db.quiet = false          -- the fight below reads the name and reason on every call
 expect("start error", SigilDB.startError, nil)
 expect("there is no stun setting", ns.db.stun, nil)
 expect("macro created", world.macros.SigilAttack, "#showtooltip Holy Strike\n/startattack\n/cast Judgement\n/cast Holy Strike")
@@ -458,6 +460,94 @@ for i = #SigilCharDB.log, 1, -1 do   -- that error was on purpose
   if SigilCharDB.log[i]:find("refused the arc range") then table.remove(SigilCharDB.log, i) end
 end
 CreateFrame = plainCreateFrame
+
+-- quiet: while the call is only "Attack" the ring fades and the text goes
+do
+  local f = ns.Halo.frame
+  ns.db.quiet = true
+  world.combat = true; fire("PLAYER_REGEN_DISABLED")
+  ns.Game.tracker.seal, ns.Game.tracker.stacks, ns.Game.tracker.stored = nil, 0, nil
+  tick(0.2)
+  expect("a seal call shows at full strength", f.art.alpha, 1)
+  expect("with its name", f.name.text, "Seal of Command")
+  cast(20915); tick(1)
+  expect("attacking: no name", f.name.text, "")
+  expect("attacking: no reason", f.why.text, "")
+  expect("attacking: the key stays", f.key.text, "1")
+  expect("attacking: the ring has faded", f.art.alpha, 0.4)
+  expect("attacking: the key has faded with it", f.key.alpha, 0.4)
+  ns.Game.tracker.seal = nil; tick(0.1)
+  expect("the next call is back at once", f.art.alpha, 1)
+  cast(20915); tick(0.12)
+  expect("the fade down takes a moment", f.art.alpha > 0.4 and f.art.alpha < 1, true)
+  world.form = 0; tick(0.2)
+  expect("reminders still show while faded", (f.marks.text or ""):find("No aura", 1, true) ~= nil, true)
+  world.form = 2
+  ns.db.quiet = false; tick(0.2)
+  expect("the option turns the fade off", f.art.alpha, 1)
+  expect("and brings the name back", f.name.text, "Attack")
+
+  -- the ring's size does not change the text's
+  local scales = {}
+  f.SetScale = function(_, s) scales.ring = s end
+  f.text.SetScale = function(_, s) scales.text = s end
+  SlashCmdList.SIGIL("scale 0.5")
+  expect("the ring is scaled", scales.ring, 0.5)
+  expect("the text is scaled back by as much", scales.text, 2)
+  SlashCmdList.SIGIL("scale 0.1")
+  expect("the ring stops at 40%", ns.db.scale, 0.4)
+  SlashCmdList.SIGIL("scale 1")
+
+  -- a demo must not cover a real fight
+  world.combat = false; fire("PLAYER_REGEN_ENABLED")
+  SlashCmdList.SIGIL("demo")
+  expect("demo playing", ns.demo ~= nil, true)
+  world.combat = true; fire("PLAYER_REGEN_DISABLED")
+  expect("a fight stops the demo", ns.demo, nil)
+  world.combat = false; fire("PLAYER_REGEN_ENABLED")
+end
+
+-- the setup window has a row for every button, at its longest
+do
+  ns.db.attackKeys, ns.db.opener = 2, "always"
+  ns.Setup.show()
+  local last
+  for _, r in ipairs(ns.Setup.frame.rows) do if r.id then last = r.id end end
+  expect("seal of wisdom is still listed with two attack keys and the opener", last, "wisdom")
+  ns.db.attackKeys, ns.db.opener = 1, "off"
+  ns.Setup.frame:Hide()
+end
+
+-- a macro the player changed is left alone
+do
+  local mine = world.macros.SigilAttack .. "\n/use 13"
+  world.macros.SigilAttack = mine
+  expect("a changed macro is reported as the player's", ns.Game.ensureMacro(), "custom")
+  expect("and not rewritten", world.macros.SigilAttack, mine)
+  SlashCmdList.SIGIL("macro reset")
+  expect("macro reset puts Sigil's version back", world.macros.SigilAttack, ns.Game.macroBody())
+end
+
+-- the player's own Exorcism macro is not the Attack key
+do
+  local plainText, kept = GetActionText, world.actions
+  GetActionText = function() return nil end     -- a client that reports the spell, not the macro's name
+  world.actions = { [1] = { "macro", 879 }, [2] = { "macro", 20271 } }
+  ns.Game.scanKeys()
+  expect("the Attack key is the macro that casts Judgement", ns.Game.keyFor("attack"), "2")
+  GetActionText, world.actions = plainText, kept
+  ns.Game.scanKeys()
+end
+
+-- turning the debug log off keeps the lines that are always recorded
+do
+  local before = SigilCharDB.log
+  SigilCharDB.log = {}; ns.db.debug = true
+  ns.Game.log("swing test"); ns.Game.log("drift: test")
+  ns.db.debug = false; ns.Options.apply("debug")
+  expect("only the mismatch line is kept", #SigilCharDB.log, 1)
+  SigilCharDB.log = before; ns.db.debug = true
+end
 
 -- commands
 SlashCmdList.SIGIL("check")
