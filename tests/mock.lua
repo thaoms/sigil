@@ -538,7 +538,21 @@ do
   fire("UNIT_AURA", "player")
   expect("and missed when it is gone", ns.Game.blessing, false)
   cast(20217)
-  expect("casting one counts at once", ns.Game.blessing, true)
+  expect("cast out of combat, perhaps on someone else: the buff list decides", ns.Game.blessing, false)
+  world.auras[19740] = { expirationTime = clock + 60 }      -- your own Might, a minute left
+  world.auras[25898] = { expirationTime = clock + 840 }     -- Greater Kings, fourteen minutes
+  fire("UNIT_AURA", "player")
+  expect("two blessings: the one that lasts longest counts", math.floor(ns.Game.blessingExpires - clock + 0.5), 840)
+  world.auras[19740], world.auras[25898] = nil, nil
+  fire("UNIT_AURA", "player")
+  world.combat = true; fire("PLAYER_REGEN_DISABLED")
+  cast(20217)
+  expect("cast in combat, where buffs can't be read: counted until the fight ends", ns.Game.blessing, true)
+  world.combat = false; fire("PLAYER_REGEN_ENABLED")
+  expect("the check after the fight puts it right", ns.Game.blessing, false)
+
+  -- the one-time rewrite of the halo's saved place does not run twice
+  expect("the saved place is marked as rewritten", ns.db.layout, 1)
 end
 
 -- with nothing to call the halo is updated less often, until something happens

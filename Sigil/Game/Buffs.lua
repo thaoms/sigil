@@ -39,25 +39,37 @@ function Game.readBuffs()
       real.stacksExpire = field(aura, "expirationTime")
     end
   end
-  -- Blessings by spell ID first, which works in any language; then by
-  -- name, for a blessing this client has that the list doesn't.
+  -- Blessings: one pass over the buffs, matching the spell ID (any
+  -- language) or the English name (a blessing the ID list doesn't have).
+  -- With more than one blessing the one that lasts longest counts.
   real.blessing = false
-  for id in pairs(Data.BLESSING) do
-    local aura = playerBuff(id)
-    if aura then real.blessing, real.blessingExpires = true, field(aura, "expirationTime") end
+  local function found(aura)
+    local expires = field(aura, "expirationTime")
+    if not real.blessing or (expires and real.blessingExpires and expires > real.blessingExpires) then
+      real.blessingExpires = expires
+    elseif not expires then
+      real.blessingExpires = nil       -- no end known: never counted as run out
+    end
+    real.blessing = true
   end
-  if not real.blessing then
-    pcall(function()
-      for i = 1, 40 do
-        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
-        if not aura then break end
-        local name = field(aura, "name")
-        if name and (name:find("^Blessing of") or name:find("^Greater Blessing")) then
-          real.blessing = true
-          real.blessingExpires = field(aura, "expirationTime")
-        end
+  local seen = 0
+  pcall(function()
+    for i = 1, 40 do
+      local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+      if not aura then break end
+      seen = seen + 1
+      local id, name = field(aura, "spellId"), field(aura, "name")
+      if (id and Data.BLESSING[id]) or (name and (name:find("^Blessing of") or name:find("^Greater Blessing"))) then
+        found(aura)
       end
-    end)
+    end
+  end)
+  -- No buff could be listed at all: ask for each blessing by ID instead.
+  if seen == 0 then
+    for id in pairs(Data.BLESSING) do
+      local aura = playerBuff(id)
+      if aura then found(aura) end
+    end
   end
   return real
 end

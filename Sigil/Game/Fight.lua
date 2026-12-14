@@ -74,7 +74,10 @@ local function onCast(spellID)
   if not id then return end
   local now = GetTime()
   local t = Game.tracker
-  if Data.BLESSING[id] then Game.blessing, Game.blessingExpires = true, nil end
+  -- A blessing cast in combat, where buffs can't be read, is taken as cast
+  -- on yourself until the check after the fight. Out of combat the buff
+  -- list says who got it.
+  if Data.BLESSING[id] and Game.inCombat then Game.blessing, Game.blessingExpires = true, nil end
   local key = Data.byId[id]
   if not key then
     -- Not a seal rank we know. A seal's extra hit reports itself under the
