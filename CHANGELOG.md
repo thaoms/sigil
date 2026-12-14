@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0
+
+- The halo is quieter. While all there is to press is Attack, the ring fades back and the name and reason lines go; the moment a seal is called it is back at full strength with its pulse and sound. Reminders and the side marks stay as they were. "Fade while attacking" in the options turns this off
+- The text under the halo keeps its size when you make the ring smaller, and the ring now goes down to 40%
+- `/sigil demo` stops when a fight starts, so it can't cover a real call
+- The setup window lists every button again. With two attack keys and the Crusader opener, Seal of Wisdom fell off the end
+- If the halo stops updating after an error, Sigil says so once in chat instead of showing an old call
+- Your own Hammer of Wrath or Exorcism macro is no longer taken for the Attack key
+- An Attack macro you changed yourself is left alone. `/sigil macro reset` puts Sigil's version back
+- Turning the Debug log off keeps the error and count mismatch lines
+- The seal pattern options no longer name Command and Righteousness, since you can pick the pair
+- In the 3 and 3 pattern, the reason line after swapping back says your next swing releases the stacks
+
+Known limits:
+
+- Changing the halo's size also moves it a little; drag it back
+- Not yet seen in the game: this version was checked with the tests and in a simulator
+
 ## 0.2.4
 
 - The check of Sigil's count against your real stacks after a fight waits until half a second after your last swing. Live, it once ran in the same instant as the killing swing, before the game had added that stack, and reported a drift that wasn't there
