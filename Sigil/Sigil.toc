@@ -15,7 +15,13 @@ Core\Tracker.lua
 Core\Mana.lua
 Core\Engine.lua
 Data.lua
-Game.lua
+Game\Read.lua
+Game\Spells.lua
+Game\Bars.lua
+Game\Buffs.lua
+Game\CooldownManager.lua
+Game\Fight.lua
+Game\Report.lua
 UI\Halo.lua
 UI\Native.lua
 UI\Setup.lua

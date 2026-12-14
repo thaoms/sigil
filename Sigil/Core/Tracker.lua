@@ -125,15 +125,17 @@ function Tracker:sync(real, now)
   end
 end
 
-function Tracker:snapshot(now)
+-- Fills `into` when given, so a caller asking many times a second can
+-- reuse one table.
+function Tracker:snapshot(now, into)
   self:expire(now)
-  return {
-    seal = self.seal,
-    sealRemains = self.seal and math.max(0, self.sealExpires - now) or 0,
-    stored = self.stored,
-    stacks = self.stacks,
-    swingRemains = self:swingRemains(now),
-    swingSpeed = self.swingSpeed,
-    gcdRemains = math.max(0, self.gcdEnd - now),
-  }
+  local s = into or {}
+  s.seal = self.seal
+  s.sealRemains = self.seal and math.max(0, self.sealExpires - now) or 0
+  s.stored = self.stored
+  s.stacks = self.stacks
+  s.swingRemains = self:swingRemains(now)
+  s.swingSpeed = self.swingSpeed
+  s.gcdRemains = math.max(0, self.gcdEnd - now)
+  return s
 end

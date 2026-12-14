@@ -72,8 +72,10 @@ function ns.logConsecration(d)
   end
 end
 
+local idle = false          -- nothing to call: no fight and no target
 local function update()
   local d = Engine.decide(ns.Game.view(), ns.db)
+  idle = d.main.id == "idle"
   ns.logConsecration(d)
   ns.Halo.render(d)
 end
@@ -83,12 +85,19 @@ end
 local FAILS_BEFORE_WARNING = 20
 local fails, warned = 0, false
 
+-- Twenty updates a second in a fight; five when there is nothing to call.
+-- A fight starting or a new target (Game.wake) is looked at straight away.
+local BUSY, IDLE = 0.05, 0.2
 local elapsed = 0
 local function onUpdate(_, dt)
   elapsed = elapsed + dt
   local now = GetTime()
   ns.Halo.animate(now)
-  if elapsed < 0.05 then return end
+  if ns.Game.wake then
+    ns.Game.wake = nil
+  elseif elapsed < (idle and not ns.demo and IDLE or BUSY) then
+    return
+  end
   elapsed = 0
   if ns.demo then demoTick(now) return end
   local ok, result = pcall(update)
@@ -195,6 +204,14 @@ boot:SetScript("OnEvent", function(_, event, name)
     -- settings renamed since 0.2.0
     -- the automatic stun is gone: Hammer of Justice is always a manual key
     SigilCharDB.hojInMacro, SigilCharDB.sound, SigilCharDB.stun, SigilCharDB.exorcismGate = nil, nil, nil, nil
+    -- Until 0.3.0 the halo's place was stored in its own scaled units, so
+    -- it moved when its size changed. Rewrite it once in screen units.
+    local pos, scale = SigilCharDB.pos, SigilCharDB.scale or 1
+    if type(pos) == "table" and not pos[5] then
+      pos[3], pos[4], pos[5] = (pos[3] or 0) * scale, (pos[4] or 0) * scale, true
+    elseif not pos and scale ~= 1 and SigilCharDB.setupDone then
+      SigilCharDB.pos = { "CENTER", "CENTER", 0, -150 * scale, true }
+    end
     ns.db = SigilCharDB
     return
   end

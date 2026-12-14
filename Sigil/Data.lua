@@ -40,6 +40,18 @@ Data.GCD_SPELL = 29515
 Data.cooldowns = { judgement = 8, holy_strike = 10, exorcism = 15, how = 6, consecration = 8, hoj = 60 }
 Data.OFF_GCD = { judgement = true }
 
+-- Every blessing that lasts, by spell ID, so a missing blessing is noticed
+-- on a game client in any language.
+Data.BLESSING = {}
+for _, id in ipairs({
+  19740, 19834, 19835, 19836, 19837, 19838, 25291,   -- Might
+  19742, 19850, 19852, 19853, 19854, 25290,          -- Wisdom
+  20217, 1038,                                        -- Kings, Salvation
+  20911, 20912, 20913, 20914,                         -- Sanctuary
+  19977, 19978, 19979,                                -- Light
+  25782, 25916, 25894, 25918, 25898, 25895, 25899, 25890,   -- the Greater ones
+}) do Data.BLESSING[id] = true end
+
 Data.byId = {}
 for key, ids in pairs(Data.spells) do
   for _, id in ipairs(ids) do Data.byId[id] = key end

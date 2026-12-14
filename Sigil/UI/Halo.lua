@@ -102,8 +102,8 @@ function Halo.create()
   end)
   f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
-    local point, _, rel, x, y = self:GetPoint(1)
-    ns.db.pos = { point, rel, x, y }
+    ns.db.pos = Halo.position(self)
+    Halo.applyLayout()
   end)
 
   f.back = tex(f, "back", "BACKGROUND", -3)
@@ -222,6 +222,20 @@ function Halo.create()
   return f
 end
 
+-- Where the halo is: its centre, measured from the centre of the screen in
+-- screen units (the fifth entry marks that). Kept that way, the halo stays
+-- put when its size changes.
+function Halo.position(f)
+  local scale = f:GetScale() or 1
+  local cx, cy = f:GetCenter()
+  local sx, sy = UIParent:GetCenter()
+  if cx and cy and sx and sy then
+    return { "CENTER", "CENTER", cx * scale - sx, cy * scale - sy, true }
+  end
+  local point, _, rel, x, y = f:GetPoint(1)
+  return { point or "CENTER", rel or "CENTER", (x or 0) * scale, (y or 0) * scale, true }
+end
+
 function Halo.applyLayout()
   local f, db = Halo.frame, ns.db
   if not f then return end
@@ -241,11 +255,12 @@ function Halo.applyLayout()
     end
   end
   f:ClearAllPoints()
+  -- offsets are stored in screen units; the frame wants them in its own
   local p = db.pos
   if p then
-    f:SetPoint(p[1] or "CENTER", UIParent, p[2] or "CENTER", p[3] or 0, p[4] or 0)
+    f:SetPoint(p[1] or "CENTER", UIParent, p[2] or "CENTER", (p[3] or 0) / scale, (p[4] or 0) / scale)
   else
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, -150)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, -150 / scale)
   end
   f:EnableMouse(not db.locked)
   if db.locked then f.hint:Hide() else f.hint:Show() end
