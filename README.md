@@ -72,7 +72,7 @@ The game hides buffs, mana, damage and cooldown times from addons during combat.
 Code layout:
 
 - `Sigil/Core/` is pure Lua with no game calls: the decision engine, the tracker and the mana estimate.
-- `Sigil/Game.lua` is the only file that reads from the game. Every read is guarded against hidden values.
+- `Sigil/Game/` is the only folder that reads from the game: spells, action bars, buffs, the Cooldown Manager, the fight and the check report, one file each. Every read goes through the guards in `Read.lua`.
 - `Sigil/UI/` draws the halo, setup, options and minimap button.
 
 ## Tested

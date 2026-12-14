@@ -19,6 +19,8 @@ jobs:
         run: luajit tests/run.lua
       - name: Whole addon against a fake client
         run: luajit tests/mock.lua
+      - name: No accidental globals
+        run: tools/check_globals.sh
       - name: Version is the same everywhere
         run: |
           version="$(sed -n 's/^## Version: *//p' Sigil/Sigil.toc | tr -d '\r')"

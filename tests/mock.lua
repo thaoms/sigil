@@ -507,6 +507,52 @@ do
   world.combat = false; fire("PLAYER_REGEN_ENABLED")
 end
 
+-- the halo stays where it is when its size changes
+do
+  local f = ns.Halo.frame
+  local at
+  f.SetPoint = function(_, point, _, rel, x, y) at = { point, rel, x, y } end
+  f.GetScale = function() return ns.db.scale end
+  f.GetCenter = function() return 500, 200 end          -- in the halo's own, scaled units
+  UIParent.GetCenter = function() return 400, 300 end
+  ns.db.scale = 0.5; ns.Halo.applyLayout()
+  f.scripts.OnDragStop(f)
+  expect("the place is kept from the screen's centre, in screen units", ns.db.pos[3] .. "," .. ns.db.pos[4], "-150,-200")
+  expect("and given to the frame in its own units", at[3] .. "," .. at[4], "-300,-400")
+  SlashCmdList.SIGIL("scale 1")
+  expect("at another size the same place", at[3] .. "," .. at[4], "-150,-200")
+  f.SetPoint, f.GetScale, f.GetCenter, UIParent.GetCenter = nil, nil, nil, nil
+  SlashCmdList.SIGIL("reset")
+end
+
+-- a blessing is known by its spell ID, whatever the client calls it
+do
+  world.combat = false; fire("PLAYER_REGEN_ENABLED")
+  world.auras[20217] = { expirationTime = clock + 300 }     -- Blessing of Kings, no English name to go by
+  fire("UNIT_AURA", "player")
+  expect("a blessing found by ID", ns.Game.blessing, true)
+  world.auras[20217] = nil
+  fire("UNIT_AURA", "player")
+  expect("and missed when it is gone", ns.Game.blessing, false)
+  cast(20217)
+  expect("casting one counts at once", ns.Game.blessing, true)
+end
+
+-- with nothing to call the halo is updated less often, until something happens
+do
+  local views, plainView = 0, ns.Game.view
+  ns.Game.view = function() views = views + 1 return plainView() end
+  world.target = false; tick(0.6); views = 0
+  tick(0.6)
+  expect("idle: about five updates a second", views <= 4, true)
+  world.target = true; fire("PLAYER_TARGET_CHANGED"); views = 0
+  tick(0.06)
+  expect("a new target is looked at straight away", views, 1)
+  views = 0; tick(0.6)
+  expect("busy again: about twenty a second", views >= 8, true)
+  ns.Game.view = plainView
+end
+
 -- the setup window has a row for every button, at its longest
 do
   ns.db.attackKeys, ns.db.opener = 2, "always"
