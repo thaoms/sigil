@@ -69,7 +69,7 @@ Data.color = {
 Data.manaColor = { { 1.00, 0.42, 0.35 }, { 1.00, 0.70, 0.28 }, { 0.53, 0.71, 1.00 } }
 
 Data.defaults = {
-  scale = 1, locked = false, showWhy = true, onlyCombat = false,
+  scale = 1, locked = false, showWhy = true, onlyCombat = false, quiet = true,
   consecration = "aoe", recover = "seal", upkeep = true, hojCue = true, howCue = true, exorcismCue = true,
   cue = "ready", attackKeys = 1, primary = "auto", secondary = "auto", opener = "off", aura = "any", pattern = "even", minimap = true, debug = false, realStacks = true, minimapAngle = 215, hideErrors = false, weave = true,
 }

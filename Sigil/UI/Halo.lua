@@ -9,6 +9,18 @@ ns.Halo = Halo
 local SIZE = 176                 -- pixels at scale 1; artwork is drawn on a 220-unit grid
 local U = SIZE / 220
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+local QUIET = 0.4                -- how faint the ring is while the call is only "Attack"
+local FADE = 0.5                 -- seconds to fade down to that; coming back is instant
+Halo.MIN_SCALE, Halo.MAX_SCALE = 0.4, 1.6
+
+-- Sets a text only when it changed: render runs twenty times a second.
+local function setText(fs, text)
+  if fs.shownText ~= text then
+    fs.shownText = text
+    fs:SetText(text)
+  end
+end
 
 local function tex(parent, name, layer, sub)
   local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
@@ -63,7 +75,6 @@ local function makeOrb(parent, size)
   o.edge = tex(o, "orb_edge", "OVERLAY")
   o.key = o:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   o.key:SetPoint("TOP", o, "BOTTOM", 0, -1)
-  pcall(o.key.SetFont, o.key, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "OUTLINE")
   o:Hide()
   return o
 end
@@ -167,8 +178,15 @@ function Halo.create()
     bg:SetColorTexture(0.02, 0.03, 0.05, 0.85)
   end
 
+  -- The text under the halo sits in a frame scaled against the halo, so it
+  -- keeps its size when the ring is made smaller.
+  local text = CreateFrame("Frame", nil, f)
+  text:SetAllPoints(f)
+  text:SetFrameLevel(f:GetFrameLevel() + 5)
+  f.text = text
+
   -- dark plate behind the text so it reads on any ground
-  f.plate = labels:CreateTexture(nil, "BACKGROUND")
+  f.plate = text:CreateTexture(nil, "BACKGROUND")
   f.plate:SetColorTexture(0.02, 0.03, 0.05, 0.62)
   f.plate:SetPoint("TOP", f, "BOTTOM", 0, -8)
   f.plate:SetSize(SIZE * 1.75, 44)
@@ -178,28 +196,24 @@ function Halo.create()
   f.key:SetPoint("CENTER", f, "CENTER", 0, -40 * U)
   f.key:SetTextColor(1, 1, 1)
 
-  f.name = labels:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  f.name = text:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   f.name:SetPoint("TOP", f, "BOTTOM", 0, -14)
-  f.why = labels:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  f.why = text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.why:SetPoint("TOP", f.name, "BOTTOM", 0, -3)
-  f.marks = labels:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  f.marks:SetPoint("TOP", f.why, "BOTTOM", 0, -4)
+  f.marks = text:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   f.marks:SetTextColor(1.00, 0.82, 0.30)
-  local font = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-  pcall(f.key.SetFont, f.key, font, 24, "THICKOUTLINE")
-  pcall(f.name.SetFont, f.name, font, 16, "OUTLINE")
-  pcall(f.why.SetFont, f.why, font, 12, "OUTLINE")
-  pcall(f.marks.SetFont, f.marks, font, 12, "OUTLINE")
+  f.lines = { f.name, f.why, f.marks }
+  pcall(f.name.SetFont, f.name, FONT, 16, "OUTLINE")
+  pcall(f.why.SetFont, f.why, FONT, 12, "OUTLINE")
+  pcall(f.marks.SetFont, f.marks, FONT, 12, "OUTLINE")
 
   f.orbs = {}
   for i = 1, 3 do
     f.orbs[i] = makeOrb(labels, (i == 1 and 54 or 46) * U)
   end
-  f.orbs[1]:SetPoint("LEFT", f, "RIGHT", 6, 26 * U)
-  f.orbs[2]:SetPoint("TOP", f.orbs[1], "BOTTOM", 0, -16)
-  f.orbs[3]:SetPoint("TOP", f.orbs[2], "BOTTOM", 0, -16)
+  f.orbs[1]:SetPoint("LEFT", f, "RIGHT", 6, 26 * U)   -- the other two are placed in applyLayout
 
-  f.hint = labels:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  f.hint = text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.hint:SetPoint("BOTTOM", f, "TOP", 0, 6)
   f.hint:SetText("Drag me. Lock with /sigil lock")
   f.hint:Hide()
@@ -211,7 +225,21 @@ end
 function Halo.applyLayout()
   local f, db = Halo.frame, ns.db
   if not f then return end
-  f:SetScale(db.scale or 1)
+  local scale = math.max(Halo.MIN_SCALE, math.min(Halo.MAX_SCALE, db.scale or 1))
+  f:SetScale(scale)
+  -- Text keeps its size whatever the ring's. The key numbers sit on the
+  -- artwork, so they shrink with it, but never below a readable size.
+  f.text:SetScale(1 / scale)
+  pcall(f.key.SetFont, f.key, FONT, math.max(24, 14 / scale), "THICKOUTLINE")
+  local orbKey = math.max(12, 10 / scale)
+  for i, orb in ipairs(f.orbs) do
+    pcall(orb.key.SetFont, orb.key, FONT, orbKey, "OUTLINE")
+    if i > 1 then
+      -- room for the key label under the orb above, whatever its size
+      orb:ClearAllPoints()
+      orb:SetPoint("TOP", f.orbs[i - 1], "BOTTOM", 0, -(orbKey + 4))
+    end
+  end
   f:ClearAllPoints()
   local p = db.pos
   if p then
@@ -284,17 +312,19 @@ function Halo.render(d, demo)
     return
   end
   f:SetAlpha(1)
-  local dim = idle and 0.75 or 1
-  f.art:SetAlpha(dim)
-  f.back:SetAlpha(dim)
-  if f.swing then f.swing:SetAlpha(dim) end
+  -- Most of a fight the call is just "Attack": the ring fades back and the
+  -- text goes, and both return the moment a seal is called. Halo.animate
+  -- does the fading.
+  local quiet = db.quiet ~= false and (idle or main.id == "attack")
+  local titled = not idle and not quiet
+  f.dim = quiet and QUIET or (idle and 0.75 or 1)
 
   local c = Data.color[main.id] or Data.color.gold
   setIcon(f.icon, f.glyph, main.id, c)
   pcall(f.icon.SetDesaturated, f.icon, idle)
   f.icon:SetAlpha(idle and 0.6 or 1)
   tint(f.edge, c, main.urgent and 1 or 0.8)
-  tint(f.glow, c, main.urgent and 1 or 0.55)
+  f.glowColor, f.glowBase = c, main.urgent and 1 or 0.55
   f.pulsing = main.urgent and not idle
   if f.pulsing then tint(f.pulse, c) else f.pulse:SetAlpha(0) end
 
@@ -311,18 +341,16 @@ function Halo.render(d, demo)
   Halo.updateMana(d.mana)
 
   local lines = 0
-  if idle then
-    f.name:SetText("")
-    f.why:SetText("")
-    f.key:SetText("")
-  else
-    local key = demo and (demo.keys[main.id]) or Game.keyFor(main.id)
-    f.key:SetText(key or "")
-    f.name:SetText((main.id == "attack") and "Attack" or Game.name(main.id))
+  setText(f.key, idle and "" or (demo and demo.keys[main.id] or Game.keyFor(main.id) or ""))
+  if titled then
+    setText(f.name, (main.id == "attack") and "Attack" or Game.name(main.id))
     f.name:SetTextColor(0.5 + c[1] * 0.5, 0.5 + c[2] * 0.5, 0.5 + c[3] * 0.5)
     local why = db.showWhy and main.why or ""
-    f.why:SetText(why)
+    setText(f.why, why)
     lines = 1 + (why ~= "" and 1 or 0)
+  else
+    setText(f.name, "")
+    setText(f.why, "")
   end
 
   local slot = 1
@@ -346,26 +374,29 @@ function Halo.render(d, demo)
   if d.marks.blessingOfWisdom then marks[#marks + 1] = "Low mana: Blessing of Wisdom" end
   if d.marks.drink then marks[#marks + 1] = "Drink before the next pull" end
   if not Game.keyFor("attack") and not demo and not idle then marks[#marks + 1] = "Attack is not on your bar: /sigil setup" end
-  f.marks:SetText(table.concat(marks, "  ·  "))
-  f.marks:ClearAllPoints()
-  if lines == 0 then
-    f.marks:SetPoint("TOP", f, "BOTTOM", 0, -14)
-  elseif lines == 1 then
-    f.marks:SetPoint("TOP", f.name, "BOTTOM", 0, -4)
-  else
-    f.marks:SetPoint("TOP", f.why, "BOTTOM", 0, -4)
+  setText(f.marks, table.concat(marks, "  ·  "))
+  if f.marksUnder ~= lines then
+    f.marksUnder = lines
+    f.marks:ClearAllPoints()
+    if lines == 0 then
+      f.marks:SetPoint("TOP", f, "BOTTOM", 0, -14)
+    elseif lines == 1 then
+      f.marks:SetPoint("TOP", f.name, "BOTTOM", 0, -4)
+    else
+      f.marks:SetPoint("TOP", f.why, "BOTTOM", 0, -4)
+    end
   end
   if #marks > 0 then lines = lines + 1 end
   if lines == 0 then
     f.plate:Hide()
   else
     local widest = 0
-    for _, fs in ipairs({ f.name, f.why, f.marks }) do
+    for _, fs in ipairs(f.lines) do
       local w = fs.GetStringWidth and fs:GetStringWidth() or 0
       if type(w) == "number" and w > widest then widest = w end
     end
     f.plate:SetWidth(widest > 0 and (widest + 28) or SIZE * 1.75)
-    f.plate:SetHeight(12 + (idle and 0 or 22) + (lines - (idle and 0 or 1)) * 17)
+    f.plate:SetHeight(12 + (titled and 22 or 0) + (lines - (titled and 1 or 0)) * 17)
     f.plate:Show()
   end
 
@@ -375,10 +406,25 @@ function Halo.render(d, demo)
   f.lastUrgent = main.urgent and main.id or nil
 end
 
--- Per-frame motion: the swap pulse and the release flash.
+-- Per-frame motion: the fade to and from the quiet state, the swap pulse
+-- and the release flash.
 function Halo.animate(now)
   local f = Halo.frame
   if not f then return end
+  local target, shown = f.dim or 1, f.dimNow
+  if shown ~= target then
+    if not shown or target > shown then
+      shown = target               -- a call must be seen at once
+    else
+      shown = math.max(target, shown - (now - (f.animatedAt or now)) / FADE)
+    end
+    f.dimNow = shown
+    f.art:SetAlpha(shown)
+    f.back:SetAlpha(shown)
+    if f.swing then f.swing:SetAlpha(shown) end
+  end
+  f.animatedAt = now
+  if f.glowColor then tint(f.glow, f.glowColor, f.glowBase * shown) end
   if f.burstUntil then
     local left = f.burstUntil - now
     if left <= 0 then f.burst:SetAlpha(0); f.burstUntil = nil else f.burst:SetAlpha(left / 0.6) end
@@ -390,7 +436,7 @@ function Halo.animate(now)
     f.pulse:SetAlpha(0.7 * (1 - phase * phase))
     -- the key number blinks too, so the cue is visible even at a glance
     f.key:SetAlpha(phase < 0.5 and 1 or 0.45)
-  elseif f.key then
-    f.key:SetAlpha(1)
+  else
+    f.key:SetAlpha(shown)
   end
 end

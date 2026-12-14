@@ -118,6 +118,15 @@ test("even pattern: three of each seal", function()
   eq(Engine.decide(view(t, { now = 21 }), S).main.id, "attack")
 end)
 
+test("even pattern: back on the main seal, the reason says the stacks are about to be released", function()
+  local t = Tracker.new()
+  t:castSeal("command", 0)
+  t.stored, t.stacks, t.stacksExpire = "righteousness", 3, 15
+  local out = Engine.decide(view(t, { now = 1 }), { pattern = "even" })
+  eq(out.main.id, "attack")
+  eq(out.main.why, "Your next swing releases the stacks.")
+end)
+
 test("a miss reported after the swing is undone", function()
   local t = Tracker.new()
   t:castSeal("command", 0)

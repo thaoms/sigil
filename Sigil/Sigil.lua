@@ -62,15 +62,26 @@ function ns.logConsecration(d)
   if shown then why = "shown"
   elseif (db.consecration or "aoe") == "never" then why = "setting is never"
   elseif not Game.known.consecration then why = "not learned"
-  elseif (d.mana or 3) == 1 or ((d.mana or 3) == 2 and (Game.enemies() or 0) < 3) then why = "mana too low"
+  elseif (d.mana or 3) == 1 or ((d.mana or 3) == 2 and (d.enemies or 0) < 3) then why = "mana too low"
   elseif Game.ready("consecration") ~= true then why = "on cooldown"
   elseif Game.afford("consecration") == false then why = "not enough mana"
-  else why = ("enemies counted %s"):format(tostring(Game.enemies())) end
+  else why = ("enemies counted %s"):format(tostring(d.enemies)) end
   if why ~= lastCons then
     lastCons = why
-    Game.log("consecration mark: %s (enemies %s, mana level %s)", why, tostring(Game.enemies()), tostring(d.mana))
+    Game.log("consecration mark: %s (enemies %s, mana level %s)", why, tostring(d.enemies), tostring(d.mana))
   end
 end
+
+local function update()
+  local d = Engine.decide(ns.Game.view(), ns.db)
+  ns.logConsecration(d)
+  ns.Halo.render(d)
+end
+
+-- After this many failed updates in a row (about a second) the halo is
+-- showing an old call: say so once, so it isn't trusted.
+local FAILS_BEFORE_WARNING = 20
+local fails, warned = 0, false
 
 local elapsed = 0
 local function onUpdate(_, dt)
@@ -80,15 +91,19 @@ local function onUpdate(_, dt)
   if elapsed < 0.05 then return end
   elapsed = 0
   if ns.demo then demoTick(now) return end
-  local ok, result = pcall(function()
-    return Engine.decide(ns.Game.view(), ns.db)
-  end)
+  local ok, result = pcall(update)
   if ok then
-    ns.logConsecration(result)
-    ns.Halo.render(result)
-  elseif result ~= ns.lastError then
+    fails = 0
+    return
+  end
+  fails = fails + 1
+  if result ~= ns.lastError then
     ns.lastError = result
     ns.Game.log("tick error: %s", tostring(result))
+  end
+  if fails == FAILS_BEFORE_WARNING and not warned then
+    warned = true
+    ns.say("Something went wrong and the halo has stopped updating. Type /sigil check, then /reload, and send the report.")
   end
 end
 
@@ -129,18 +144,24 @@ local function command(msg)
         for _, line in ipairs(single) do print("    " .. line) end
       end
     end
+  elseif word == "macro" and rest == "reset" then
+    db.macroBody = nil
+    ns.Game.macroState = ns.Game.ensureMacro()
+    if ns.refreshSetup then ns.refreshSetup() end
+    ns.say(ns.Game.macroState == "ok" and "Attack macro set back to Sigil's version." or "Couldn't change the macro right now. Try again out of combat.")
   elseif word == "macro" then
-    ns.say("Attack macro text:")
+    ns.say("Attack macro text (type /sigil macro reset to put it back in the macro):")
     for line in ns.Game.macroBody():gmatch("[^\n]+") do print("  " .. line) end
   elseif word == "reset" then
     db.pos, db.scale, db.locked = nil, 1, false
     ns.Halo.applyLayout()
     ns.say("Halo moved back to the middle of the screen.")
   elseif word == "scale" and tonumber(rest) then
-    db.scale = math.max(0.6, math.min(1.6, tonumber(rest)))
+    db.scale = math.max(ns.Halo.MIN_SCALE, math.min(ns.Halo.MAX_SCALE, tonumber(rest)))
     ns.Halo.applyLayout()
+    ns.say(("Halo size: %d%%."):format(db.scale * 100 + 0.5))
   else
-    ns.say("Commands: /sigil (options), setup, lock, unlock, demo, compare, check, macro, reset, scale 0.6-1.6")
+    ns.say("Commands: /sigil (options), setup, lock, unlock, demo, compare, check, macro, reset, scale 0.4-1.6")
   end
 end
 
@@ -173,7 +194,7 @@ boot:SetScript("OnEvent", function(_, event, name)
     while #SigilCharDB.log > 400 do table.remove(SigilCharDB.log, 1) end
     -- settings renamed since 0.2.0
     -- the automatic stun is gone: Hammer of Justice is always a manual key
-    SigilCharDB.hojInMacro, SigilCharDB.sound, SigilCharDB.stun = nil, nil, nil
+    SigilCharDB.hojInMacro, SigilCharDB.sound, SigilCharDB.stun, SigilCharDB.exorcismGate = nil, nil, nil, nil
     ns.db = SigilCharDB
     return
   end

@@ -35,10 +35,14 @@ local C_Spell, C_SpellBook, C_UnitAuras = C_Spell or {}, C_SpellBook or {}, C_Un
 
 -- Fight details are only recorded with "Debug log" on in the options.
 -- Errors and count mismatches are always recorded.
+function Game.alwaysLogged(text)
+  return (text:find("error", 1, true) or text:find("drift", 1, true)) ~= nil
+end
+
 function Game.log(fmt, ...)
   local db = SigilCharDB
   if not db then return end
-  if not db.debug and not (fmt:find("error", 1, true) or fmt:find("drift", 1, true)) then return end
+  if not db.debug and not Game.alwaysLogged(fmt) then return end
   db.log = db.log or {}
   local ok, line = pcall(string.format, fmt, ...)
   db.log[#db.log + 1] = ("%.1f %s"):format(GetTime and GetTime() or 0, ok and line or fmt)
@@ -198,22 +202,15 @@ end
 -- so. Sigil trusts that only after seeing it say "no" once on a live
 -- target: otherwise a client that always says "yes" would light the mark
 -- all fight. Remembered per character. (As the Paladin Toolkit does.)
--- Exorcism works the same way: only on undead and demons.
-local GATES = {
-  how = { field = "howGate", note = "hammer of wrath: the game says not usable on a healthy target, so usable means low enough" },
-  exorcism = { field = "exorcismGate", note = "exorcism: the game says not usable on this target, so usable means undead or demon" },
-}
-function Game.gatedUsable(key, liveTarget)
-  local gate = GATES[key]
-  local usable = Game.usable(key)
-  if usable == false and liveTarget and not ns.db[gate.field] then
-    ns.db[gate.field] = true
-    Game.log(gate.note)
+function Game.howUsable(liveTarget)
+  local usable = Game.usable("how")
+  if usable == false and liveTarget and not ns.db.howGate then
+    ns.db.howGate = true
+    Game.log("hammer of wrath: the game says not usable on a healthy target, so usable means low enough")
   end
-  if not ns.db[gate.field] then return nil end
+  if not ns.db.howGate then return nil end
   return usable
 end
-function Game.howUsable(liveTarget) return Game.gatedUsable("how", liveTarget) end
 
 -- Exorcism: the target's creature type decides (3 Demon, 6 Undead), as the
 -- Paladin Toolkit does. The game's "usable" answer ignores the target's type
@@ -264,7 +261,7 @@ end
 
 -- Which key each of Sigil's buttons sits on, by scanning the action bars.
 function Game.scanKeys()
-  local found, slots = {}, {}
+  local found = {}
   for slot = 1, 180 do
     local binding = Data.bindingForSlot(slot)
     if binding then
@@ -277,7 +274,7 @@ function Game.scanKeys()
         local spell = type(id) == "number" and Data.byId[id]
         if text == Data.MACRO_NAME or (text == nil and index > 0 and id == index) then
           key = "attack"
-        elseif text == nil and index > 0 and (spell == "judgement" or spell == "holy_strike" or spell == "how" or spell == "exorcism") then
+        elseif text == nil and index > 0 and (spell == "judgement" or spell == "holy_strike") then
           key = "attack"   -- on this client a macro slot reports the spell it will cast
         end
       elseif kind == "spell" and type(id) == "number" then
@@ -285,11 +282,10 @@ function Game.scanKeys()
       end
       if key and not found[key] then
         found[key] = keyText(plain(try(GetBindingKey, binding))) or false
-        slots[key] = slot
       end
     end
   end
-  Game.keys, Game.slots = found, slots
+  Game.keys = found
 end
 
 function Game.keyFor(id)
@@ -332,15 +328,29 @@ function Game.macroBody()
   return table.concat(lines, "\n")
 end
 
--- Creates or updates the macro. Returns "ok", "combat", "failed" or "none".
+-- Creates or updates the macro. Returns "ok", "custom", "combat", "failed",
+-- "later" or "none". Sigil remembers the text it last wrote: a macro that no
+-- longer matches it was changed by the player, and is left as they made it
+-- ("custom") until /sigil macro reset.
+-- The macro's text as the game holds it, which may not be letter for letter
+-- what was sent.
+local function writtenMacro(sent)
+  local index = plain(try(GetMacroIndexByName, Data.MACRO_NAME)) or 0
+  return index > 0 and plain(try(GetMacroBody, index)) or sent
+end
+
 function Game.ensureMacro()
   if Game.inCombat or (InCombatLockdown and InCombatLockdown()) then return "combat" end
   local body = Game.macroBody()
   if not body:find("/cast") then return "none" end
+  local db = ns.db or {}
   local index = plain(try(GetMacroIndexByName, Data.MACRO_NAME)) or 0
   if index > 0 then
-    if plain(try(GetMacroBody, index)) == body then return "ok" end
+    local current = plain(try(GetMacroBody, index))
+    if current == body then db.macroBody = current return "ok" end
+    if current and db.macroBody and current ~= db.macroBody then return "custom" end
     local ok = pcall(EditMacro, index, nil, nil, body)
+    if ok then db.macroBody = writtenMacro(body) end
     return ok and "ok" or "failed"
   end
   if not Game.macrosLoaded then return "later" end
@@ -349,6 +359,7 @@ function Game.ensureMacro()
     ok, made = pcall(CreateMacro, Data.MACRO_NAME, "INV_Misc_QuestionMark", body, false)
   end
   Game.log("macro create ok=%s result=%s", tostring(ok), tostring(made))
+  if ok and made then db.macroBody = writtenMacro(body) end
   return (ok and made) and "ok" or "failed"
 end
 
@@ -638,7 +649,7 @@ local function onCast(spellID)
     end
     return
   end
-  if Data.SEALS[key] or key == "other" then
+  if Data.SEALS[key] then
     t:castSeal(key, now)
     if Game.fight then Game.fight.seals = Game.fight.seals + 1 end
     Game.log("seal %s (id %s)", key, tostring(id))
@@ -722,6 +733,7 @@ handlers.UNIT_COMBAT = onUnitCombat
 
 function handlers.PLAYER_REGEN_DISABLED()
   Game.inCombat = true
+  if ns.demo and ns.toggleDemo then ns.toggleDemo() end   -- a real fight needs the real halo
   local name, level = plain(try(UnitName, "target")), plain(try(UnitLevel, "target"))
   Game.fight = { start = GetTime(), seals = 0, pattern = ns.db and ns.db.pattern or "burst",
     mob = (name and plain(try(UnitCanAttack, "player", "target"))) and (name .. " (" .. tostring(level or "?") .. ")") or nil }
@@ -778,7 +790,7 @@ function handlers.PLAYER_REGEN_ENABLED()
     if Game.inCombat then return end
     Game.syncBuffs()
     Game.scanSpells()
-    if ns.db and ns.db.attackKeys ~= 2 then Game.ensureMacro() end
+    if ns.db and ns.db.attackKeys ~= 2 then Game.macroState = Game.ensureMacro() end
     Game.scanKeys()
     if ns.refreshSetup then ns.refreshSetup() end
   end)
@@ -814,7 +826,7 @@ local function rescan()
     Game.rescanQueued = false
     if not Game.inCombat then
       Game.scanSpells()
-      if ns.db and ns.db.attackKeys ~= 2 then Game.ensureMacro() end
+      if ns.db and ns.db.attackKeys ~= 2 then Game.macroState = Game.ensureMacro() end
     end
     Game.scanKeys()
     if ns.refreshSetup then ns.refreshSetup() end
@@ -1034,7 +1046,7 @@ function Game.view()
   for _, key in ipairs({ "how", "exorcism" }) do
     if v.known[key] then
       if key == "exorcism" then v.usable[key] = Game.exorcismUsable(v.target)
-      else v.usable[key] = Game.gatedUsable(key, v.target) end
+      else v.usable[key] = Game.howUsable(v.target) end
       if v.combat and v.usable[key] ~= Game.lastUsable[key] then
         Game.lastUsable[key] = v.usable[key]
         Game.log("%s usable %s", key == "how" and "hammer of wrath" or key, tostring(v.usable[key]))
@@ -1044,7 +1056,6 @@ function Game.view()
   local judgementReady = Game.ready("judgement")
   v.judgementRemains = judgementReady and 0 or t:remains("judgement", now)
   if judgementReady == false and v.judgementRemains == 0 then v.judgementRemains = 99 end
-  v.inGroup = plain(try(IsInGroup)) == true
   v.enemies = Game.enemies()
   if Game.fight and v.enemies and v.enemies > (Game.fight.enemies or 0) then Game.fight.enemies = v.enemies end
   local aura = Game.auraState()
