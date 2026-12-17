@@ -119,14 +119,17 @@ function Options.create()
       end)
       f.controls[key] = cb
     else
-      local b = ns.button(f, "", 190, function(self)
+      -- left click: the next choice; right click: the one before
+      local b = ns.button(f, "", 190, function(self, mouse)
         local list = CHOICES[key]
         local at = 1
         for n, c in ipairs(list) do if c[1] == ns.db[key] then at = n end end
-        ns.db[key] = list[at % #list + 1][1]
+        local step = mouse == "RightButton" and -1 or 1
+        ns.db[key] = list[(at - 1 + step) % #list + 1][1]
         self:SetText(labelFor(key, ns.db[key]))
         Options.apply(key)
       end)
+      b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
       b:SetPoint("TOPRIGHT", f, "TOPLEFT", x + COL - 16, y)
       f.controls[key] = b
     end
@@ -150,6 +153,9 @@ function Options.create()
   setup:SetPoint("BOTTOMLEFT", 16, 12)
   local close = ns.button(f, "Close", 80, function() f:Hide() end)
   close:SetPoint("BOTTOMRIGHT", -16, 12)
+  local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  hint:SetPoint("RIGHT", close, "LEFT", -12, 0)
+  hint:SetText("Right-click a choice to go back.")
 end
 
 function Options.refresh()

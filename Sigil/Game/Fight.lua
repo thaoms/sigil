@@ -170,11 +170,32 @@ end
 handlers.PLAYER_SWING = onSwing
 handlers.UNIT_COMBAT = onUnitCombat
 
+-- What a kill time was measured with: your level, the seal pair and the
+-- opener. Returns a key and a line for /sigil compare, or nil when seals
+-- are not being swapped, since a pattern then plays no part in the fight.
+local function compareSetup()
+  local db = ns.db
+  if not db or db.weave == false or Game.unsealedWrath == false then return nil end
+  local primary, secondary = ns.Engine.pair(Game.knownFlags(), db)
+  if not primary or not secondary then return nil end
+  local level = plain(try(UnitLevel, "player")) or "?"
+  local opener = Game.known.crusader and db.opener or "off"
+  local label = ("level %s, %s and %s"):format(tostring(level), Game.name(primary), Game.name(secondary))
+  if opener == "always" then label = label .. ", Crusader opener"
+  elseif opener == "elite" then label = label .. ", Crusader opener on elites" end
+  return table.concat({ tostring(level), primary, secondary, opener }, "|"), label
+end
+
+function Game.resetCompare()
+  if ns.db then ns.db.kills, ns.db.killsSetup, ns.db.killsLabel = nil, nil, nil end
+end
+
 function handlers.PLAYER_REGEN_DISABLED()
   Game.inCombat = true
   if ns.demo and ns.toggleDemo then ns.toggleDemo() end   -- a real fight needs the real halo
   local name, level = plain(try(UnitName, "target")), plain(try(UnitLevel, "target"))
-  Game.fight = { start = GetTime(), seals = 0, pattern = ns.db and ns.db.pattern or "burst",
+  local setup, setupLabel = compareSetup()
+  Game.fight = { start = GetTime(), seals = 0, pattern = ns.db and ns.db.pattern or "burst", setup = setup, setupLabel = setupLabel,
     mob = (name and plain(try(UnitCanAttack, "player", "target"))) and (name .. " (" .. tostring(level or "?") .. ")") or nil }
   Game.compareDue = nil
   Game.stats.fights = (Game.stats.fights or 0) + 1
@@ -182,7 +203,8 @@ end
 
 -- The game hides hit amounts from addons, so damage can't be added up.
 -- What can be measured is how long a kill takes: per seal pattern and per
--- kind of mob, solo, one enemy at a time.
+-- kind of mob, solo, one enemy at a time. Times are only compared like with
+-- like: a new level, seal pair or opener starts the list again.
 local function closeFight()
   local fight = Game.fight
   Game.fight = nil
@@ -192,9 +214,16 @@ local function closeFight()
   if not fight.mob then why = "no target at the start"
   elseif seconds < 5 then why = "under 5 seconds"
   elseif (fight.enemies or 0) > 1 then why = "more than one enemy"
-  elseif plain(try(IsInGroup)) then why = "in a group" end
+  elseif plain(try(IsInGroup)) then why = "in a group"
+  elseif not fight.setup then why = "seal swapping is off" end
   if why then Game.log("fight not counted (%s): %.1fs", why, seconds) return end
   Game.log("fight: %s, %.1fs, %d seals, pattern %s", fight.mob, seconds, fight.seals, fight.pattern)
+  -- a list from before Sigil kept the setup is taken as measured with this one
+  if ns.db.killsSetup and ns.db.killsSetup ~= fight.setup then
+    Game.log("kill times start again: now %s", fight.setupLabel)
+    ns.db.kills = nil
+  end
+  ns.db.killsSetup, ns.db.killsLabel = fight.setup, fight.setupLabel
   ns.db.kills = ns.db.kills or {}
   local mob = ns.db.kills[fight.mob] or {}
   ns.db.kills[fight.mob] = mob

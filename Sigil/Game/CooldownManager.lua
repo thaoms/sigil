@@ -1,9 +1,10 @@
 -- The game's Cooldown Manager. Its buttons carry one readable bit per
 -- tracked buff: up or down. In live fights it agreed with Sigil's own count
--- in 399 of 399 checks, so it is trusted for one correction: when it says a
--- buff is gone for half a second or more while Sigil still counts it, Sigil
--- drops it. The other direction (it says up, Sigil counts none) can't say
--- how many stacks or which seal, so that is only recorded.
+-- in over 2,000 checks, so it is trusted for two corrections, each after two
+-- readings in a row a quarter of a second apart. When it says a buff is gone
+-- while Sigil still counts it, Sigil drops it. When it says stacks are up
+-- while Sigil counts none, Sigil counts one copy of the active seal: the bit
+-- can't say how many, and one is the least there can be.
 local _, ns = ...
 local Tracker = ns.Tracker
 local Game = ns.Game

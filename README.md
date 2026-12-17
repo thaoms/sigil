@@ -4,7 +4,7 @@ A next-ability helper for Retribution Paladins in World of Warcraft: Forever.
 
 Sigil shows which seal to press and when, your Unsealed Wrath stacks, your swing timer and your mana, all in one halo. It never presses anything for you.
 
-Version 0.4.0, for WoW Forever 1.60.1 (`## Interface: 16001`).
+Version 0.4.1, for WoW Forever 1.60.1 (`## Interface: 16001`).
 
 | A seal is called | The opener | Out of combat |
 |---|---|---|
@@ -50,7 +50,7 @@ A setup window opens on first login. It creates the Attack macro, lists Sigil's 
 | `/sigil` | Options (also the minimap button) |
 | `/sigil setup` | Setup window |
 | `/sigil demo` | Plays every halo state outside combat |
-| `/sigil compare` | Average kill time per mob for each seal pattern |
+| `/sigil compare` | Average kill time per mob for each seal pattern, at your current level, seal pair and opener; `/sigil compare reset` clears it |
 | `/sigil check` | Saves a report of what Sigil can read; `/reload` writes it to disk |
 | `/sigil lock`, `unlock`, `reset`, `scale 0.4-1.6` | Halo position and size |
 

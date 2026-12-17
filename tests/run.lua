@@ -318,5 +318,22 @@ test("mana level from affordability probes", function()
   eq(Mana.level({}, costs), 3)
 end)
 
+test("a spell too dear to cast doesn't make mana low while two weaves are affordable", function()
+  local costs = { weave = 120, attack = 40 }
+  local function P(list) local o = {} for c, a in pairs(list) do o[#o + 1] = { cost = c, affordable = a } end return o end
+  eq(Mana.level(P({ [300] = true, [900] = false }), costs), 3)
+  eq(Mana.level(P({ [200] = true, [900] = false }), costs), 2)
+  eq(Mana.level(P({ [300] = true, [900] = false }), costs, 1), 3, "out of recovery")
+end)
+
+test("low mana on the main seal: the reason line says why there is no swap", function()
+  local t = Tracker.new()
+  t:castSeal("command", 0)
+  t:swing(1, 3.3); t:swing(4.3, 3.3); t:swing(7.6, 3.3)
+  local d = Engine.decide(view(t, { now = 8, manaLevel = 2 }), {})
+  eq(d.main.id, "attack"); eq(d.main.why, "Mana is getting low. Staying on your main seal.")
+  eq(d.main.late, nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

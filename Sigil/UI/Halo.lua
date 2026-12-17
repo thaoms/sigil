@@ -321,7 +321,7 @@ function Halo.updateMana(level)
   if not ok then
     f.manaBarBroken = true
     bar:Hide()
-    ns.Game.log("mana bar refused the value; hidden")
+    ns.Game.log("error: mana bar refused the value; hidden")
     return
   end
   local c = Data.manaColor[level or 3]
@@ -338,12 +338,18 @@ Halo.SOUNDS = {
   quest = { "IG_QUEST_LIST_COMPLETE", 878 },
 }
 
+-- A sound that does not play is recorded even with the debug log off, once
+-- per sound: with the game's sound turned off every one of them fails.
+local silent = {}
 function Halo.playCue(kind)
   local s = Halo.SOUNDS[kind]
   if not s then return end
   local id = (SOUNDKIT and SOUNDKIT[s[1]]) or s[2]
   local ok, played = pcall(PlaySound, id, "Master")
-  if not ok or played == false then ns.Game.log("sound %s (%s) did not play", tostring(kind), tostring(id)) end
+  if (not ok or played == false) and not silent[kind] then
+    silent[kind] = true
+    ns.Game.log("error: sound %s (%s) did not play", tostring(kind), tostring(id))
+  end
 end
 
 -- Draws one decision from the engine.

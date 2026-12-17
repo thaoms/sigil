@@ -13,6 +13,7 @@ I built it for my own paladin. It works well for me solo and in parties; dungeon
 - A mark that tells you when to press Hammer of Justice, just before Judgement
 - When mana gets low it stops asking for the expensive stuff and calls Seal of Wisdom
 - Reminders when your aura or blessing is missing
+- Your look: pick the swap flash (pulsing ring, soft glow or none), its colour and the swap sound, make the icon fill the circle, and hide the text, the mana bar or the swing timer
 
 ## Setup
 
@@ -25,7 +26,7 @@ A setup window opens on your first login. It shows which buttons Sigil uses and 
 - WoW Forever hides buffs, mana and damage from addons in combat. The stack arcs on the halo are drawn by the game itself, so they always show your real stacks
 - Sigil can't read that number, so it decides when to swap from its own count of your swings. It checks itself against the real buff after every fight. Solo this has been right every time for me. In a group it can be a swing off now and then, because it can't tell your misses from other players'; the arcs show the truth
 - If you enable the Cooldown Manager and track Unsealed Wrath and Seals there, Sigil uses that to correct its count during a fight
-- English client only for now
+- Sigil's own text is in English. It finds spells by their ID, not their name, but other client languages are untested
 - Retribution only
 
 ## Commands
@@ -33,6 +34,6 @@ A setup window opens on your first login. It shows which buttons Sigil uses and 
 - `/sigil` options
 - `/sigil setup` the setup window
 - `/sigil demo` shows every state of the halo out of combat
-- `/sigil compare` average kill time per mob for each seal pattern
+- `/sigil compare` average kill time per mob for each seal pattern; `/sigil compare reset` clears it
 
 Found a bug? Turn on Debug log in the options, fight a bit, `/reload`, and send me what happened.
