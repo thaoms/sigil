@@ -20,15 +20,32 @@ local DEMO = {
   { 2.0, { main = { id = "attack", why = "Recovering mana." }, stacks = 1, stored = "wisdom", mana = 1, marks = { blessing = true } } },
 }
 
-function ns.toggleDemo()
-  if ns.demo then
-    ns.demo = nil
-    ns.say("Demo stopped.")
-  else
-    ns.demo = { step = 0, untilTime = 0, keys = DEMO_KEYS }
-    ns.say("Demo playing. Type /sigil demo again to stop.")
-  end
+-- The options window plays the demo as a preview of the halo: that one
+-- starts and stops without a word in chat.
+function ns.startDemo(preview)
+  ns.demo = { step = 0, untilTime = 0, keys = DEMO_KEYS, preview = preview or nil }
+  if not preview then ns.say("Demo playing. Type /sigil demo again to stop.") end
   if ns.refreshSetup then ns.refreshSetup() end
+end
+
+function ns.stopDemo()
+  local demo = ns.demo
+  if not demo then return end
+  ns.demo = nil
+  if not demo.preview then ns.say("Demo stopped.") end
+  if ns.refreshSetup then ns.refreshSetup() end
+end
+
+function ns.toggleDemo()
+  if ns.demo and ns.demo.preview then
+    -- asked for while the preview plays: it is the player's demo from here on
+    ns.demo.preview = nil
+    ns.say("Demo playing. Type /sigil demo again to stop.")
+  elseif ns.demo then
+    ns.stopDemo()
+  else
+    ns.startDemo()
+  end
 end
 
 local function demoTick(now)

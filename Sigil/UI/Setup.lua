@@ -254,7 +254,7 @@ ns.refreshSetup = Setup.refresh
 
 function Setup.show()
   if not Setup.frame then Setup.create() end
-  if ns.Options.frame then ns.Options.frame:Hide() end   -- one window at a time
+  ns.Options.hide()   -- one window at a time
   Setup.frame.pending = nil
   ns.Game.scanKeys()
   Setup.frame:Show()

@@ -328,18 +328,84 @@ end
 -- a new character gets the calm flash colour
 expect("the swap flash is gold unless the player picks the seal colour", ns.Data.defaults.flashColor, "gold")
 
--- the choice buttons go forward on a left click and back on a right click
+-- the options window: four tabs, steppers, a silent sound list, greyed-out
+-- rows and a preview of the halo
 do
-  if not ns.Options.frame then ns.Options.create() end
-  local b, was = ns.Options.frame.controls.cue, ns.db.cue
-  ns.db.cue = "ready"
-  b.scripts.OnClick(b, "LeftButton")
-  expect("left click: next choice", ns.db.cue, "warning")
-  b.scripts.OnClick(b, "RightButton")
-  expect("right click: back again", ns.db.cue, "ready")
-  b.scripts.OnClick(b, "RightButton")
-  expect("right click on the first choice wraps to the last", ns.db.cue, "off")
-  ns.db.cue = was
+  local O = ns.Options
+  local saved = {}
+  for _, k in ipairs({ "cue", "flash", "weave", "secondary", "showText", "upkeep" }) do saved[k] = ns.db[k] end
+  O.toggle()
+  local f = O.frame
+  expect("options open on the Halo tab", f.pages.halo.shown, true)
+  expect("the other tabs are hidden", f.pages.seals.shown, false)
+  for _, tab in ipairs({ "halo", "seals", "marks", "advanced" }) do
+    expect("the " .. tab .. " tab fits one column", f.pages[tab].count <= 11, true)
+  end
+  O.select("seals")
+  expect("picking a tab shows it", f.pages.seals.shown, true)
+  expect("and hides the one before", f.pages.halo.shown, false)
+
+  local c = f.controls.cue
+  ns.db.cue = "ready"; O.refresh()
+  expect("the stepper shows the choice", c.value.text, "Ready check sound")
+  expect("and where it is in the list", c.count.text, "1 of 8")
+  local played, oldPlay = 0, PlaySound
+  PlaySound = function() played = played + 1 return true end
+  c.scripts.OnClick(c)
+  expect("next: the following choice", ns.db.cue, "warning")
+  expect("the label follows", c.value.text, "Loud warning")
+  c.prev.scripts.OnClick(c.prev)
+  expect("back: the choice before", ns.db.cue, "ready")
+  c.prev.scripts.OnClick(c.prev)
+  expect("back from the first choice wraps to the last", ns.db.cue, "off")
+  expect("stepping through the sounds plays none of them", played, 0)
+  expect("no sound chosen: nothing to play", c.play.enabled, false)
+  c.scripts.OnClick(c)
+  expect("a sound chosen: Play is on", c.play.enabled, true)
+  c.play.scripts.OnClick(c.play)
+  expect("Play plays the chosen sound", played, 1)
+  PlaySound = oldPlay
+
+  ns.db.flash = "off"; O.refresh()
+  expect("flash off: the colour row is greyed out", f.rows.flashColor.disabled, true)
+  expect("and says why", f.rows.flashColor.sub.text, "Swap flash is off.")
+  expect("its buttons are off", f.controls.flashColor.enabled, false)
+  ns.db.flash = "pulse"; O.refresh()
+  expect("flash on: the colour row is back", f.rows.flashColor.disabled, false)
+  expect("with its own help line", f.rows.flashColor.sub.text, "Seal colour, or one fixed colour.")
+  ns.db.weave = false; O.refresh()
+  expect("no seal swapping: no second seal to pick", f.rows.secondary.disabled, true)
+  expect("no seal swapping: no pattern to pick", f.rows.pattern.disabled, true)
+  ns.db.weave = true; ns.db.secondary = "none"; O.refresh()
+  expect("swapping on: the second seal can be picked", f.rows.secondary.disabled, false)
+  expect("one seal: no pattern to pick", f.rows.pattern.disabled, true)
+  ns.db.showText = false; ns.db.upkeep = false; O.refresh()
+  expect("no text: no reason line to show", f.rows.showWhy.disabled, true)
+  expect("no reminders: no aura to pick", f.rows.aura.disabled, true)
+  for k, v in pairs(saved) do ns.db[k] = v end
+  O.refresh()
+  expect("every row is live again", f.rows.showWhy.disabled or f.rows.aura.disabled or f.rows.pattern.disabled, false)
+
+  -- the Halo tab plays the demo on the halo, so a change of look can be seen
+  expect("no preview on another tab", ns.demo, nil)
+  O.select("halo")
+  expect("the Halo tab previews the halo", ns.demo ~= nil, true)
+  O.select("marks")
+  expect("leaving the tab stops the preview", ns.demo, nil)
+  O.select("halo"); O.hide()
+  expect("closing the window stops the preview", ns.demo, nil)
+  expect("the window is closed", f.shown, false)
+  O.toggle()
+  expect("it opens on the tab last used", f.pages.halo.shown, true)
+  ns.Game.inCombat = true
+  O.select("marks"); O.select("halo")
+  expect("no preview during a fight", ns.demo, nil)
+  ns.Game.inCombat = false
+  O.select("marks")
+  ns.toggleDemo()
+  O.select("advanced"); O.hide()
+  expect("a demo the player started is left playing", ns.demo ~= nil, true)
+  ns.toggleDemo()
 end
 
 -- crusader opener on an elite

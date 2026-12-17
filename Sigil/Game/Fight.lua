@@ -192,7 +192,7 @@ end
 
 function handlers.PLAYER_REGEN_DISABLED()
   Game.inCombat = true
-  if ns.demo and ns.toggleDemo then ns.toggleDemo() end   -- a real fight needs the real halo
+  if ns.stopDemo then ns.stopDemo() end   -- a real fight needs the real halo
   local name, level = plain(try(UnitName, "target")), plain(try(UnitLevel, "target"))
   local setup, setupLabel = compareSetup()
   Game.fight = { start = GetTime(), seals = 0, pattern = ns.db and ns.db.pattern or "burst", setup = setup, setupLabel = setupLabel,

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- The options window has four tabs, Halo, Seals, Marks and Advanced, with one column each. It is narrower and shorter than the old two-column window
+- Choices are steppers: a back and a next button around the choice, with its place in the list underneath ("2 of 3"). They replace the click-to-cycle buttons and the right-click from 0.4.1
+- Stepping through the swap sounds is silent. Play plays the one chosen
+- A row that does nothing is greyed out and says why: the flash colour with the flash off, the second seal and the pattern with seal swapping off, the reason line with the text off, the aura with the reminders off
+- With the Halo tab open outside a fight, the halo plays the demo, so a change of look shows at once. It stops when you leave the tab, close the window or enter a fight
+- The halo size is a row on the Halo tab
+
+Known limits:
+
+- Not yet seen in the game: this version was checked with the tests and in a simulator
+
 ## 0.4.1
 
 - Mana no longer counts as low just because one costly spell is out of reach. When the game shows that a spell costing as much as two seal swaps and an attack is affordable, Sigil keeps swapping and keeps the Consecration mark
