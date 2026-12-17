@@ -11,7 +11,7 @@ local DEMO = {
   { 2.0, { main = { id = "command", why = "No seal active.", urgent = true }, stacks = 0, mana = 3 } },
   { 1.6, { main = { id = "attack", why = "Building stacks: 1 of 3." }, stacks = 1, stored = "command", mana = 3 } },
   { 1.6, { main = { id = "attack", why = "Building stacks: 2 of 3." }, stacks = 2, stored = "command", mana = 3, next = "righteousness" } },
-  { 2.4, { main = { id = "righteousness", why = "3 stacks stored. Swap before your next swing.", urgent = true }, stacks = 3, stored = "command", mana = 3, next = "command" } },
+  { 2.4, { main = { id = "righteousness", why = "Swap at 3 stacks. Your next swing releases them.", urgent = true }, stacks = 3, stored = "command", mana = 3, next = "command" } },
   { 1.6, { main = { id = "attack", why = "Your next swing releases the stacks." }, stacks = 3, stored = "command", mana = 3, next = "command" }, "release" },
   { 2.0, { main = { id = "command", why = "Stacks released. Swap back and rebuild.", urgent = true }, stacks = 1, stored = "righteousness", mana = 3 } },
   { 2.0, { main = { id = "attack", why = "Building stacks: 1 of 3." }, stacks = 1, stored = "command", mana = 3, side = { "consecration", "hoj" } } },
@@ -142,17 +142,22 @@ local function command(msg)
     ns.toggleDemo()
   elseif word == "check" then
     check()
+  elseif word == "compare" and rest == "reset" then
+    ns.Game.resetCompare()
+    ns.say("Kill times cleared.")
   elseif word == "compare" then
     local both, single = ns.Game.compareLines()
     if #both + #single == 0 then
-      ns.say("No fights measured yet. It counts solo fights against one enemy, 5 seconds or longer.")
+      ns.say("No fights measured yet. It counts solo fights against one enemy, 5 seconds or longer, with seal swapping on.")
     else
       ns.say("Average time to kill, per seal pattern (shorter is better):")
+      if db.killsLabel then print("  Measured at " .. db.killsLabel .. ". A new level, seal pair or opener starts the list again.") end
       for _, line in ipairs(both) do print("  " .. line) end
       if #single > 0 then
         print("  Fought with one pattern only so far:")
         for _, line in ipairs(single) do print("    " .. line) end
       end
+      print("  /sigil compare reset clears the list.")
     end
   elseif word == "macro" and rest == "reset" then
     db.macroBody = nil

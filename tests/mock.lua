@@ -287,6 +287,61 @@ expect("mob fought with both patterns", both[1], "Both (40): 3 and 1 14.0s over 
 expect("mob fought with one pattern", single[1], "Only Even (40): 3 and 3 12.0s over 1 fight")
 SlashCmdList.SIGIL("compare")
 
+-- kill times only compare like with like: same level, seal pair and opener
+do
+  local function fight(seconds)
+    world.combat = true; fire("PLAYER_REGEN_DISABLED")
+    clock = clock + seconds
+    world.combat = false; fire("PLAYER_REGEN_ENABLED"); tick(0.2)
+  end
+  expect("the list says what it was measured with", ns.db.killsLabel, "level 40, Seal of Command and Seal of Righteousness")
+  local before = ns.db.kills["Plains Boar (40)"].burst.fights
+  ns.db.weave = false; fight(8)
+  expect("a fight without seal swapping is not a pattern's kill time", ns.db.kills["Plains Boar (40)"].burst.fights, before)
+  ns.db.weave = true; fight(8)
+  expect("same setup: tallied", ns.db.kills["Plains Boar (40)"].burst.fights, before + 1)
+  ns.db.opener = "always"; fight(8)
+  expect("an opener the character hasn't learned changes nothing", ns.db.kills["Plains Boar (40)"].burst.fights, before + 2)
+  ns.db.opener = "off"
+  local oldLevel = UnitLevel
+  UnitLevel = function(unit) return unit == "player" and 41 or 40 end
+  fight(8)
+  expect("a new level starts the list again", ns.db.kills["Both (40)"], nil)
+  expect("and the fight counts in the new list", ns.db.kills["Plains Boar (40)"].burst.fights, 1)
+  expect("the list says the new level", ns.db.killsLabel, "level 41, Seal of Command and Seal of Righteousness")
+  UnitLevel = oldLevel
+  SlashCmdList.SIGIL("compare reset")
+  expect("compare reset clears the list", ns.db.kills, nil)
+end
+
+-- a swap sound that does not play is recorded once, without the debug log
+do
+  local oldPlay, debug, log = PlaySound, ns.db.debug, SigilCharDB.log
+  ns.db.debug = false; SigilCharDB.log = {}
+  PlaySound = function() return false end
+  ns.Halo.playCue("ping"); ns.Halo.playCue("ping")
+  expect("a sound that did not play is recorded once", #SigilCharDB.log, 1)
+  expect("as an error", SigilCharDB.log[1]:find("error: sound ping", 1, true) ~= nil, true)
+  PlaySound, ns.db.debug, SigilCharDB.log = oldPlay, debug, log
+end
+
+-- a new character gets the calm flash colour
+expect("the swap flash is gold unless the player picks the seal colour", ns.Data.defaults.flashColor, "gold")
+
+-- the choice buttons go forward on a left click and back on a right click
+do
+  if not ns.Options.frame then ns.Options.create() end
+  local b, was = ns.Options.frame.controls.cue, ns.db.cue
+  ns.db.cue = "ready"
+  b.scripts.OnClick(b, "LeftButton")
+  expect("left click: next choice", ns.db.cue, "warning")
+  b.scripts.OnClick(b, "RightButton")
+  expect("right click: back again", ns.db.cue, "ready")
+  b.scripts.OnClick(b, "RightButton")
+  expect("right click on the first choice wraps to the last", ns.db.cue, "off")
+  ns.db.cue = was
+end
+
 -- crusader opener on an elite
 world.known[21082] = true; world.cost[21082] = 90; ns.Game.scanSpells()
 ns.db.opener = "elite"; world.classification = "elite"

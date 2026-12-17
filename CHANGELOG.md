@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.1
+
+- Mana no longer counts as low just because one costly spell is out of reach. When the game shows that a spell costing as much as two seal swaps and an attack is affordable, Sigil keeps swapping and keeps the Consecration mark
+- The swap flash is gold by default, not the seal's colour (red on Seal of Command). This applies to characters that never ran 0.4.0; one that did keeps the seal colour until you change it. "Seal colour" is still in the options
+- In the options, right-click a choice button to go back one step
+- `/sigil compare` only compares like with like: a new level, seal pair or opener starts the list again, fights with seal swapping off are left out, and `/sigil compare reset` clears the list. The list says what it was measured with
+- With low mana on your main seal, the reason line says so: "Mana is getting low. Staying on your main seal."
+- A swap sound that does not play is recorded in the saved log even with the Debug log off
+- `/sigil demo` shows the same reason lines as a real fight
+
+Known limits:
+
+- Not yet seen in the game: this version was checked with the tests only
+
 ## 0.4.0
 
 From player feedback on CurseForge:

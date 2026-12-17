@@ -29,6 +29,9 @@ function Mana.level(probes, costs, previous)
   local emptyBelow = weave + (costs.attack or 0)
   local lowBelow = math.min(top, 2 * weave + (costs.attack or 0))
   if emptyBelow >= lowBelow then emptyBelow = lowBelow * 0.5 end
+  -- Two weaves and an attack are affordable: a dearer spell out of reach
+  -- (a big heal, say) doesn't make mana low for the weave.
+  if floor >= lowBelow then return Mana.COMFORTABLE, floor, ceiling end
 
   local level
   if ceiling <= emptyBelow then

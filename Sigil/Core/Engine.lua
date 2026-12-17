@@ -87,7 +87,7 @@ function Engine.decide(view, settings)
       return call(primary, "Target marked. On to your main seal.", true)
     end
     if seal == "wisdom" and useWisdom then
-      if level == COMFORTABLE or not useWisdom then
+      if level == COMFORTABLE then
         return call(primary, "Mana is back. Return to your seal.", false)
       end
       if expiring then return call("wisdom", "Seal of Wisdom is about to run out.", false) end
@@ -132,7 +132,6 @@ function Engine.decide(view, settings)
   if main and main.urgent and seal and main.id ~= seal and view.swingRemains and view.gcdRemains
     and view.gcdRemains > view.swingRemains + 0.05 then
     main = call(main.id, "Swap right after this swing.", false)
-    main.late = true
   end
   if main and afford[main.id] == false then
     main = nil
@@ -151,6 +150,8 @@ function Engine.decide(view, settings)
       why = "Your next swing releases the stacks."
     elseif weave and level == COMFORTABLE and (seal == primary or (seal == secondary and settings.pattern == "even")) then
       why = ("Building stacks: %d of 3."):format(stored == seal and stacks or 0)
+    elseif weave and level ~= COMFORTABLE and seal == primary then
+      why = "Mana is getting low. Staying on your main seal."
     elseif level == EMPTY and seal == "wisdom" and useWisdom then
       why = "Recovering mana."
     elseif wantOpener and seal == "crusader" then
