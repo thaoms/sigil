@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0
+
+From player feedback on CurseForge:
+
+- "When mana runs low" has a new choice, Off: Sigil then never calls Seal of Wisdom and shows no Blessing of Wisdom reminder. Seal of Wisdom also leaves the setup list when it is not used
+- Swap flash: choose the pulsing ring (as before), a soft glow on the edge of the circle, or no flash at all
+- Flash colour: the seal's own colour (as before), or always gold, white, blue or green
+- Icon size: "Fill the circle" draws the spell icon across the whole inner circle
+- Show text: turn off the name, reason and reminder lines under the halo. The key number stays on the halo
+- The mana bar and the swing timer ring can each be turned off
+- Four more swap sounds: whisper chime, map ping, alarm clock and quest complete
+
+Known limits:
+
+- Not yet seen in the game: this version was checked with the tests only. The new sounds use the game's standard sound names; if one does not play, pick another
+
 ## 0.3.1
 
 - The halo stays where you put it when you change its size. It used to shift, more the further it sat from the middle of the screen
