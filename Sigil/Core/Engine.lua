@@ -54,7 +54,8 @@ function Engine.decide(view, settings)
   local primary, secondary = Engine.pair(known, settings)
   local weave = secondary and view.unsealedWrath ~= false and settings.weave ~= false
   -- Seal of Wisdom as the low-mana fallback, unless it is already one of the pair
-  local useWisdom = known.wisdom and settings.recover ~= "blessing" and primary ~= "wisdom" and secondary ~= "wisdom"
+  local recover = settings.recover
+  local useWisdom = known.wisdom and recover ~= "blessing" and recover ~= "off" and primary ~= "wisdom" and secondary ~= "wisdom"
   -- Crusader opener: judge Seal of the Crusader once per target before the weave
   local opener = settings.opener
   local wantOpener = known.crusader and view.target and not view.crusaderDone
@@ -201,8 +202,9 @@ function Engine.decide(view, settings)
     if view.auraWrong then out.marks.auraWrong = true end
     if view.blessingMissing then out.marks.blessing = true end
   end
-  -- Without Seal of Wisdom the blessing is the only way to recover in a fight.
-  local wantBlessing = level == EMPTY and (not useWisdom or settings.recover == "both")
+  -- Without Seal of Wisdom the blessing is the only way to recover in a fight,
+  -- unless the player turned low-mana help off.
+  local wantBlessing = level == EMPTY and recover ~= "off" and (not useWisdom or recover == "both")
   if not view.combat and level < COMFORTABLE then out.marks.drink = true end
   if wantBlessing then out.marks.blessingOfWisdom = true end
 

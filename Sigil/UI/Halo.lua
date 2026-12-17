@@ -13,6 +13,12 @@ local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local QUIET = 0.4                -- how faint the ring is while the call is only "Attack"
 local FADE = 0.5                 -- seconds to fade down to that; coming back is instant
 Halo.MIN_SCALE, Halo.MAX_SCALE = 0.4, 1.6
+local ICON = { normal = 64, large = 128 }   -- icon size on the 220-unit grid; the disc is 144 across
+-- Fixed colours for the swap flash; "seal" uses the called seal's own colour.
+Halo.FLASH_COLORS = {
+  gold = { 0.91, 0.73, 0.34 }, white = { 0.93, 0.90, 0.84 },
+  blue = { 0.53, 0.71, 1.00 }, green = { 0.45, 0.85, 0.50 },
+}
 
 -- Sets a text only when it changed: render runs twenty times a second.
 local function setText(fs, text)
@@ -137,11 +143,10 @@ function Halo.create()
   for i = 1, 3 do f.stacks[i] = tex(art, "stack" .. i, "ARTWORK", 1) end
   f.disc = tex(art, "disc", "ARTWORK", 2)
 
-  -- the spell's own icon, cut round, small and centred on the dark disc.
-  -- Game icons are 64 pixels: drawn larger than that they turn blurry.
+  -- the spell's own icon, cut round and centred on the dark disc. Its size
+  -- is set in applyLayout. Game icons are 64 pixels: drawn larger they
+  -- soften a little, which is why "Fill the circle" is an option.
   f.icon = art:CreateTexture(nil, "ARTWORK", nil, 3)
-  f.icon:SetPoint("CENTER", 0, 12 * U)
-  f.icon:SetSize(64 * U, 64 * U)
   makeRound(art, f.icon)
   f.glyph = art:CreateTexture(nil, "ARTWORK", nil, 3)
   f.glyph:SetPoint("CENTER", 0, 10 * U)
@@ -239,6 +244,18 @@ end
 function Halo.applyLayout()
   local f, db = Halo.frame, ns.db
   if not f then return end
+  -- icon: small above the key number, or filling the disc behind it
+  local large = db.iconSize == "large"
+  f.icon:ClearAllPoints()
+  f.icon:SetPoint("CENTER", 0, large and 0 or 12 * U)
+  local side = (large and ICON.large or ICON.normal) * U
+  f.icon:SetSize(side, side)
+  if f.manaBar then
+    if db.showMana == false then f.manaBar:Hide() elseif not f.manaBarBroken then f.manaBar:Show() end
+  end
+  if f.swing then
+    if db.showSwing == false then f.swing:Hide() else f.swing:Show() end
+  end
   local scale = math.max(Halo.MIN_SCALE, math.min(Halo.MAX_SCALE, db.scale or 1))
   f:SetScale(scale)
   -- Text keeps its size whatever the ring's. The key numbers sit on the
@@ -279,7 +296,7 @@ end
 
 function Halo.swing(now, speed)
   local f = Halo.frame
-  if f and f.swing and speed and speed > 0 then
+  if f and f.swing and speed and speed > 0 and ns.db.showSwing ~= false then
     pcall(f.swing.SetCooldown, f.swing, now, speed)
   end
 end
@@ -296,7 +313,7 @@ end
 function Halo.updateMana(level)
   local f = Halo.frame
   local bar = f and f.manaBar
-  if not bar or f.manaBarBroken then return end
+  if not bar or f.manaBarBroken or ns.db.showMana == false then return end
   local ok = pcall(function()
     bar:SetMinMaxValues(0, UnitPowerMax("player", 0))
     bar:SetValue(UnitPower("player", 0))
@@ -315,6 +332,10 @@ Halo.SOUNDS = {
   ready = { "READY_CHECK", 8960 },
   warning = { "RAID_WARNING", 8959 },
   click = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
+  whisper = { "TELL_MESSAGE", 3081 },
+  ping = { "MAP_PING", 3175 },
+  alarm = { "ALARM_CLOCK_WARNING_3", 12889 },
+  quest = { "IG_QUEST_LIST_COMPLETE", 878 },
 }
 
 function Halo.playCue(kind)
@@ -342,17 +363,25 @@ function Halo.render(d, demo)
   -- text goes, and both return the moment a seal is called. Halo.animate
   -- does the fading.
   local quiet = db.quiet ~= false and (idle or main.id == "attack")
-  local titled = not idle and not quiet
+  local showText = db.showText ~= false
+  local titled = not idle and not quiet and showText
   f.dim = quiet and QUIET or (idle and 0.75 or 1)
 
   local c = Data.color[main.id] or Data.color.gold
   setIcon(f.icon, f.glyph, main.id, c)
   pcall(f.icon.SetDesaturated, f.icon, idle)
   f.icon:SetAlpha(idle and 0.6 or 1)
-  tint(f.edge, c, main.urgent and 1 or 0.8)
-  f.glowColor, f.glowBase = c, main.urgent and 1 or 0.55
-  f.pulsing = main.urgent and not idle
-  if f.pulsing then tint(f.pulse, c) else f.pulse:SetAlpha(0) end
+  -- the swap flash: an expanding ring, a soft glow on the edge, or nothing
+  local flash = db.flash or "pulse"
+  local fc = Halo.FLASH_COLORS[db.flashColor] or c
+  f.flashMode, f.flashColor = flash, fc
+  -- the glow behind the halo follows the flash colour on a call, and stays low
+  -- unless the flash is the pulsing ring
+  f.glowColor = main.urgent and fc or c
+  f.glowBase = main.urgent and (flash == "pulse" and 1 or 0.55) or 0.55
+  f.pulsing = main.urgent and not idle and flash ~= "off"
+  if f.pulsing and flash == "pulse" then tint(f.pulse, fc) else f.pulse:SetAlpha(0) end
+  if not (f.pulsing and flash == "glow") then tint(f.edge, c, main.urgent and 1 or 0.8) end
 
   -- Stacks: arcs the game fills itself from the real buff (UI/Native.lua),
   -- with Sigil's own arcs underneath as the empty track. Without them,
@@ -393,6 +422,16 @@ function Halo.render(d, demo)
   for i = slot, 3 do f.orbs[i]:Hide() end
 
   local marks = {}
+  if not showText then
+    -- visual only: no name, reason or reminder lines, and no plate behind them
+    setText(f.marks, "")
+    f.plate:Hide()
+    if main.urgent and main.id ~= f.lastUrgent and not demo and db.cue ~= "off" then
+      Halo.playCue(db.cue or "ready")
+    end
+    f.lastUrgent = main.urgent and main.id or nil
+    return
+  end
   local wanted = db.aura ~= "any" and Game.known[db.aura] and Game.name(db.aura) or nil
   if d.marks.aura then marks[#marks + 1] = wanted and ("No aura: cast " .. wanted) or "No aura active" end
   if d.marks.auraWrong and wanted then marks[#marks + 1] = "Switch to " .. wanted end
@@ -455,7 +494,13 @@ function Halo.animate(now)
     local left = f.burstUntil - now
     if left <= 0 then f.burst:SetAlpha(0); f.burstUntil = nil else f.burst:SetAlpha(left / 0.6) end
   end
-  if f.pulsing then
+  if f.pulsing and f.flashMode == "glow" then
+    -- calm: the disc edge breathes in the flash colour; nothing grows or blinks
+    local wave = 0.5 + 0.5 * math.sin(now * math.pi * 2 / 1.6)
+    f.pulse:SetAlpha(0)
+    tint(f.edge, f.flashColor or Data.color.gold, 0.45 + 0.55 * wave)
+    f.key:SetAlpha(shown)
+  elseif f.pulsing then
     local phase = (now % 0.9) / 0.9
     local size = SIZE * (0.9 + 0.35 * phase)
     f.pulseFrame:SetSize(size, size)

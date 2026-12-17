@@ -6,9 +6,13 @@ ns.Options = Options
 
 local CHOICES = {
   consecration = { { "aoe", "3 or more enemies" }, { "always", "Always" }, { "never", "Never" } },
-  recover = { { "seal", "Seal of Wisdom" }, { "blessing", "Blessing of Wisdom reminder" }, { "both", "Both" } },
+  recover = { { "seal", "Seal of Wisdom" }, { "blessing", "Blessing of Wisdom reminder" }, { "both", "Both" }, { "off", "Off" } },
   aura = { { "any", "Any aura" }, { "ret_aura", "Retribution Aura" }, { "devo_aura", "Devotion Aura" }, { "conc_aura", "Concentration Aura" } },
-  cue = { { "ready", "Ready check sound" }, { "warning", "Loud warning" }, { "click", "Soft click" }, { "off", "No sound" } },
+  cue = { { "ready", "Ready check sound" }, { "warning", "Loud warning" }, { "click", "Soft click" }, { "whisper", "Whisper chime" },
+    { "ping", "Map ping" }, { "alarm", "Alarm clock" }, { "quest", "Quest complete" }, { "off", "No sound" } },
+  flash = { { "pulse", "Pulsing ring" }, { "glow", "Soft glow" }, { "off", "Off" } },
+  flashColor = { { "seal", "Seal colour" }, { "gold", "Gold" }, { "white", "White" }, { "blue", "Blue" }, { "green", "Green" } },
+  iconSize = { { "normal", "Normal" }, { "large", "Fill the circle" } },
   pattern = { { "burst", "3 main seal, 1 second" }, { "even", "3 main seal, 3 second" } },
   primary = { { "auto", "Automatic" }, { "command", "Seal of Command" }, { "righteousness", "Seal of Righteousness" } },
   secondary = { { "auto", "Automatic" }, { "righteousness", "Seal of Righteousness" }, { "command", "Seal of Command" },
@@ -36,6 +40,12 @@ local ROWS = {
   { "check", "howCue", "Hammer of Wrath mark", "Shown when the target is low enough." },
   { "check", "exorcismCue", "Exorcism mark", "Shown on undead and demons." },
   { "cycle", "cue", "Swap sound", "Click to hear each one." },
+  { "cycle", "flash", "Swap flash", "How the halo shows a seal call." },
+  { "cycle", "flashColor", "Flash colour", "Seal colour, or one fixed colour." },
+  { "cycle", "iconSize", "Icon size", "Size of the spell icon in the circle." },
+  { "check", "showText", "Show text", "Name, reason and reminders under the halo." },
+  { "check", "showMana", "Mana bar", "The bar under the halo." },
+  { "check", "showSwing", "Swing timer", "The outer ring that fills with each swing." },
   { "check", "minimap", "Minimap button", "Left-click opens this window." },
   { "check", "realStacks", "Use the game's stack count", "Exact in combat. Turn off to see Sigil's own count." },
   { "check", "debug", "Debug log", "Records every fight in detail. Saved on /reload." },
@@ -51,7 +61,9 @@ end
 
 function Options.apply(key)
   local db = ns.db
-  if key == "locked" or key == "scale" then ns.Halo.applyLayout() end
+  if key == "locked" or key == "scale" or key == "showMana" or key == "showSwing" or key == "iconSize" then
+    ns.Halo.applyLayout()
+  end
   if key == "minimap" then ns.MinimapButton.apply() end
   if key == "debug" and not db.debug then
     -- the fight details go; errors and count mismatches are always kept
@@ -66,7 +78,7 @@ function Options.apply(key)
     if db.hideErrors then pcall(UIErrorsFrame.UnregisterEvent, UIErrorsFrame, "UI_ERROR_MESSAGE")
     else pcall(UIErrorsFrame.RegisterEvent, UIErrorsFrame, "UI_ERROR_MESSAGE") end
   end
-  if key == "primary" or key == "secondary" or key == "opener" then ns.Game.scanKeys() end
+  if key == "primary" or key == "secondary" or key == "opener" or key == "recover" then ns.Game.scanKeys() end
   if key == "attackKeys" then
     if db.attackKeys ~= 2 then ns.Game.macroState = ns.Game.ensureMacro() end
     ns.Game.scanKeys()

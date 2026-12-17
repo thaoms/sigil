@@ -612,6 +612,49 @@ do
   SigilCharDB.log = before; ns.db.debug = true
 end
 
+-- display options from player feedback: text, mana bar, swing ring, flash, icon size
+do
+  local f = ns.Halo.frame
+  local sizes = {}
+  f.icon.SetSize = function(_, w) sizes.icon = w end
+  ns.db.quiet = false
+  world.combat = true; fire("PLAYER_REGEN_DISABLED")
+  ns.Game.tracker.seal, ns.Game.tracker.stacks, ns.Game.tracker.stored = nil, 0, nil
+
+  ns.db.showText = false; tick(0.2)
+  expect("no text: no seal name", f.name.text, "")
+  expect("no text: no reason", f.why.text, "")
+  expect("no text: no reminder line", f.marks.text, "")
+  expect("no text: no plate", f.plate.shown, false)
+  expect("no text: the key stays on the halo", f.key.text ~= "", true)
+  ns.db.showText = true; tick(0.2)
+  expect("text back", f.name.text, "Seal of Command")
+
+  ns.db.showMana = false; ns.Options.apply("showMana")
+  expect("mana bar hidden", f.manaBar.shown, false)
+  ns.db.showMana = true; ns.Options.apply("showMana")
+  expect("mana bar back", f.manaBar.shown, true)
+  ns.db.showSwing = false; ns.Options.apply("showSwing")
+  expect("swing ring hidden", f.swing.shown, false)
+  ns.db.showSwing = true; ns.Options.apply("showSwing")
+  expect("swing ring back", f.swing.shown, true)
+
+  ns.db.flash = "off"; tick(0.2)
+  expect("flash off: no pulse on a seal call", f.pulsing, false)
+  ns.db.flash = "glow"; ns.db.flashColor = "blue"; tick(0.2)
+  expect("glow: still flashing", f.pulsing, true)
+  expect("glow: no expanding ring", f.pulse.alpha, 0)
+  expect("glow: in the chosen colour", f.flashColor, ns.Halo.FLASH_COLORS.blue)
+  ns.db.flash, ns.db.flashColor = "pulse", "seal"; tick(0.2)
+  expect("pulse is the default again", f.pulsing, true)
+
+  ns.db.iconSize = "large"; ns.Options.apply("iconSize")
+  local large = sizes.icon
+  ns.db.iconSize = "normal"; ns.Options.apply("iconSize")
+  expect("the large icon is twice the normal one", large, sizes.icon * 2)
+  f.icon.SetSize = nil
+end
+
 -- commands
 SlashCmdList.SIGIL("check")
 local reported = false
@@ -624,7 +667,7 @@ expect("opening options closes setup", ns.Setup.frame.shown, false)
 ns.Setup.show()
 expect("opening setup closes options", ns.Options.frame.shown, false)
 SlashCmdList.SIGIL(""); SlashCmdList.SIGIL("lock"); SlashCmdList.SIGIL("unlock"); SlashCmdList.SIGIL("macro"); SlashCmdList.SIGIL("reset"); SlashCmdList.SIGIL("nonsense")
-for _, row in ipairs({ "locked", "hideErrors", "attackKeys", "consecration", "recover" }) do
+for _, row in ipairs({ "locked", "hideErrors", "attackKeys", "consecration", "recover", "flash", "flashColor", "iconSize", "showText", "showMana", "showSwing" }) do
   local c = ns.Options.frame.controls[row]
   if c.scripts.OnClick then c.scripts.OnClick(c) end
 end

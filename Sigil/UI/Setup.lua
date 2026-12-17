@@ -56,7 +56,9 @@ local function items()
   local primary, secondary = ns.Engine.pair(ns.Game.knownFlags(), ns.db)
   add(primary); add(secondary)
   if ns.db.opener and ns.db.opener ~= "off" then add("crusader") end
-  add("consecration"); add("hoj"); add("how"); add("exorcism"); add("wisdom")
+  add("consecration"); add("hoj"); add("how"); add("exorcism")
+  -- Seal of Wisdom is only called for mana, unless that help is off
+  if ns.db.recover ~= "blessing" and ns.db.recover ~= "off" then add("wisdom") end
   return list
 end
 
