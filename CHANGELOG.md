@@ -12,10 +12,6 @@ From player feedback on CurseForge:
 - The mana bar and the swing timer ring can each be turned off
 - Four more swap sounds: whisper chime, map ping, alarm clock and quest complete
 
-Known limits:
-
-- Not yet seen in the game: this version was checked with the tests only. The new sounds use the game's standard sound names; if one does not play, pick another
-
 ## 0.3.1
 
 - The halo stays where you put it when you change its size. It used to shift, more the further it sat from the middle of the screen
