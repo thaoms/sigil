@@ -6,7 +6,8 @@ From player feedback on CurseForge:
 
 - Spell icons are trimmed: their own border is cut off, so there is no box inside the circle
 - "Fill the circle" fills it: the icon now covers the whole inner circle, up to its edge
-- Nine swap sounds of Sigil's own, all at the same level: bell, chime, double chime, glass ping, harp pluck, wood block, soft gong, rising notes and two beeps. The game's sounds are still there, marked "Game:"
+- The addon is now listed as "Sigil - Paladin Seals", so the name says what it is for. The `/sigil` command and your settings stay as they are
+- Nine swap sounds of Sigil's own, made to the same measured level: bell, chime, double chime, glass ping, harp pluck, wood block, soft gong, rising notes and two beeps. The game's sounds are still there, marked "Game:"
 - Sound volume: quiet, normal or loud, for Sigil's own sounds. The game's sounds can't be turned up or down by an addon, which is why some of them are hard to hear
 - The soft glow is easier to see: a rim of light is drawn over the icon, so the large icon no longer covers it, and the glow behind the halo breathes with it
 

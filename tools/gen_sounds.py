@@ -11,7 +11,7 @@ which file is played.
 import math, os, random, struct, sys, wave
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "Sigil", "Media", "Sounds")
-RATE = 22050                     # the highest partial is under 8 kHz
+RATE = 44100                     # 16-bit mono at this rate is what other addons ship on this client
 # Level of the loudest tenth of a second, as a fraction of full scale.
 LEVELS = {"_quiet": 0.045, "": 0.11, "_loud": 0.27}
 PEAK = 0.97

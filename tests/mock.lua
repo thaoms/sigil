@@ -324,6 +324,12 @@ do
   ns.Halo.playCue("ping"); ns.Halo.playCue("ping")
   expect("a sound that did not play is recorded once", #SigilCharDB.log, 1)
   expect("as an error", SigilCharDB.log[1]:find("error: sound ping", 1, true) ~= nil, true)
+  -- a sound file the game can't play comes back as nothing at all
+  local oldFile = PlaySoundFile
+  PlaySoundFile = function() return nil end
+  ns.Halo.playCue("harp")
+  expect("a sound file that did not play is recorded too", #SigilCharDB.log, 2)
+  PlaySoundFile = oldFile
   PlaySound, ns.db.debug, SigilCharDB.log = oldPlay, debug, log
 end
 
