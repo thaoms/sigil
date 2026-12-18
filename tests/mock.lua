@@ -38,6 +38,7 @@ function Widget:GetChecked() return self.checked end
 function Widget:Enable() self.enabled = true end
 function Widget:Disable() self.enabled = false end
 function Widget:SetCooldown(a, b) self.cooldown = { a, b } end
+function Widget:SetTexCoord(...) self.texCoord = table.concat({ ... }, " ") end
 
 function CreateFrame(kind, name)
   local f = widget(kind)
@@ -57,6 +58,7 @@ function date() return "2026-11-20 12:00:00" end
 SlashCmdList = {}
 SOUNDKIT = {}
 function PlaySound() end
+function PlaySoundFile() return true end
 -- Timers run at once, but the clock moves on by their delay first, so a
 -- callback that checks the time sees it has passed.
 C_Timer = { After = function(seconds, fn) clock = clock + (seconds or 0); fn() end }
@@ -346,16 +348,17 @@ do
   expect("and hides the one before", f.pages.halo.shown, false)
 
   local c = f.controls.cue
-  ns.db.cue = "ready"; O.refresh()
-  expect("the stepper shows the choice", c.value.text, "Ready check sound")
-  expect("and where it is in the list", c.count.text, "1 of 8")
-  local played, oldPlay = 0, PlaySound
+  ns.db.cue = "bell"; O.refresh()
+  expect("the stepper shows the choice", c.value.text, "Bell")
+  expect("and where it is in the list", c.count.text, "1 of 17")
+  local played, oldPlay, oldFile = 0, PlaySound, PlaySoundFile
   PlaySound = function() played = played + 1 return true end
+  PlaySoundFile = PlaySound
   c.scripts.OnClick(c)
-  expect("next: the following choice", ns.db.cue, "warning")
-  expect("the label follows", c.value.text, "Loud warning")
+  expect("next: the following choice", ns.db.cue, "chime")
+  expect("the label follows", c.value.text, "Chime")
   c.prev.scripts.OnClick(c.prev)
-  expect("back: the choice before", ns.db.cue, "ready")
+  expect("back: the choice before", ns.db.cue, "bell")
   c.prev.scripts.OnClick(c.prev)
   expect("back from the first choice wraps to the last", ns.db.cue, "off")
   expect("stepping through the sounds plays none of them", played, 0)
@@ -364,7 +367,41 @@ do
   expect("a sound chosen: Play is on", c.play.enabled, true)
   c.play.scripts.OnClick(c.play)
   expect("Play plays the chosen sound", played, 1)
-  PlaySound = oldPlay
+  PlaySound, PlaySoundFile = oldPlay, oldFile
+
+  -- Sigil's own sounds are files at three volumes; the game's can't be turned up or down
+  do
+    local paths, oldFile, volume = {}, PlaySoundFile, ns.db.volume
+    PlaySoundFile = function(path, channel) paths[#paths + 1] = path .. " on " .. tostring(channel) return true end
+    ns.db.volume = "normal"; ns.Halo.playCue("bell")
+    expect("a Sigil sound is played from its file", paths[1], "Interface\\AddOns\\Sigil\\Media\\Sounds\\bell.wav on Master")
+    ns.db.volume = "loud"; ns.Halo.playCue("bell")
+    expect("loud: the loud file", paths[2], "Interface\\AddOns\\Sigil\\Media\\Sounds\\bell_loud.wav on Master")
+    ns.db.volume = "quiet"; ns.Halo.playCue("gong")
+    expect("quiet: the quiet file", paths[3], "Interface\\AddOns\\Sigil\\Media\\Sounds\\gong_quiet.wav on Master")
+    PlaySoundFile = oldFile
+    local own, missing = 0, 0
+    for _, sound in pairs(ns.Halo.SOUNDS) do
+      if sound.file then
+        own = own + 1
+        for _, suffix in pairs(ns.Halo.VOLUMES) do
+          local fh = io.open("Sigil/Media/Sounds/" .. sound.file .. suffix .. ".wav", "rb")
+          if fh then fh:close() else missing = missing + 1 end
+        end
+      end
+    end
+    expect("nine sounds of Sigil's own", own, 9)
+    expect("each is in the addon at every volume", missing, 0)
+    expect("a new character starts at normal volume", ns.Data.defaults.volume, "normal")
+    ns.db.cue = "bell"; O.refresh()
+    expect("a Sigil sound: the volume can be picked", f.rows.volume.disabled, false)
+    ns.db.cue = "ready"; O.refresh()
+    expect("a game sound: no volume to pick", f.rows.volume.disabled, true)
+    expect("and the row says why", f.rows.volume.sub.text, "Game sounds play at the game's own volume.")
+    ns.db.cue = "off"; O.refresh()
+    expect("no sound: no volume to pick", f.rows.volume.disabled, true)
+    ns.db.volume = volume
+  end
 
   ns.db.flash = "off"; O.refresh()
   expect("flash off: the colour row is greyed out", f.rows.flashColor.disabled, true)
@@ -766,13 +803,20 @@ do
   expect("glow: still flashing", f.pulsing, true)
   expect("glow: no expanding ring", f.pulse.alpha, 0)
   expect("glow: in the chosen colour", f.flashColor, ns.Halo.FLASH_COLORS.blue)
+  expect("glow: a rim is lit over the icon", (f.rim.alpha or 0) > 0, true)
+  ns.db.flash = "off"; tick(0.2)
+  expect("flash off: no rim", f.rim.alpha, 0)
   ns.db.flash, ns.db.flashColor = "pulse", "seal"; tick(0.2)
   expect("pulse is the default again", f.pulsing, true)
+  expect("pulse: no rim", f.rim.alpha, 0)
+  expect("spell icons are trimmed, so their own border is cut off", f.icon.texCoord, "0.08 0.92 0.08 0.92")
+  expect("the side marks too", f.orbs[1].icon.texCoord, "0.08 0.92 0.08 0.92")
 
   ns.db.iconSize = "large"; ns.Options.apply("iconSize")
   local large = sizes.icon
   ns.db.iconSize = "normal"; ns.Options.apply("iconSize")
-  expect("the large icon is twice the normal one", large, sizes.icon * 2)
+  expect("the large icon covers the whole disc, which is 144 of the halo's 220 units across", large > 176 * 144 / 220, true)
+  expect("the normal icon leaves room for the key number", sizes.icon < large / 2, true)
   f.icon.SetSize = nil
 end
 

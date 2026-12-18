@@ -67,6 +67,12 @@ def textures():
         t[f"stack{i}"] = svg(stroke(arc(86, a0, a1), 7))
     t["pulse"] = svg('<circle cx="110" cy="110" r="100" fill="none" stroke="#fff" stroke-width="6"/>'
                      '<circle cx="110" cy="110" r="100" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="14"/>')
+    # the soft glow: a rim inside the disc edge, drawn over the icon
+    t["rim"] = svg(
+        '<defs><radialGradient id="g" cx="50%" cy="50%" r="50%">'
+        '<stop offset="0.62" stop-color="#fff" stop-opacity="0"/><stop offset="0.9" stop-color="#fff" stop-opacity="0.5"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="0.95"/></radialGradient></defs>'
+        '<circle cx="110" cy="110" r="72" fill="url(#g)"/>')
     t["burst"] = svg('<circle cx="110" cy="110" r="86" fill="none" stroke="#fff" stroke-width="6"/>')
     t["glow"] = svg(
         '<defs><radialGradient id="g" cx="50%" cy="50%" r="50%">'

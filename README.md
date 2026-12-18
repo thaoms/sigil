@@ -4,10 +4,10 @@ A next-ability helper for Retribution Paladins in World of Warcraft: Forever.
 
 Sigil shows which seal to press and when, your Unsealed Wrath stacks, your swing timer and your mana, all in one halo. It never presses anything for you.
 
-Version 0.5.0, for WoW Forever 1.60.1 (`## Interface: 16001`).
+Version 0.6.0, for WoW Forever 1.60.1 (`## Interface: 16001`).
 
-| A seal is called | The opener | Out of combat |
-|---|---|---|
+| A seal is called                                                                  | The opener                                                                            | Out of combat                                                                             |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | ![The halo calling Seal of Command on key 3](docs/screenshots/halo-seal-call.png) | ![The halo calling the Seal of the Crusader opener](docs/screenshots/halo-opener.png) | ![The idle halo with a low mana bar and a drink reminder](docs/screenshots/halo-idle.png) |
 
 ![Sigil in a fight: the halo under the character, calling the opener](docs/screenshots/fullscreen-fight.png)
@@ -17,7 +17,7 @@ Version 0.5.0, for WoW Forever 1.60.1 (`## Interface: 16001`).
 - **One halo.** The spell icon and key to press in the middle, three arcs for Unsealed Wrath stacks, an outer ring for your swing timer, a mana bar underneath.
 - **Quiet until it matters.** All attacks sit on one macro key. While that is all there is to press, the halo fades back to a faint ring with no text; it returns at full strength, pulses and plays a sound when a seal key is needed. "Fade while attacking" in the options turns the fading off.
 - **Small if you want it.** The ring scales from 40% to 160%; the text keeps its size.
-- **Your look.** Pick the swap flash (pulsing ring, soft glow or none) and its colour, the icon size, and the swap sound; hide the text, the mana bar or the swing timer.
+- **Your look.** Pick the swap flash (pulsing ring, soft glow or none) and its colour, the icon size, and the swap sound with its volume (nine sounds of Sigil's own, or one of the game's); hide the text, the mana bar or the swing timer.
 - **Seal weave.** Build three stacks on one seal, swap to the other, release. Command and Righteousness by default; the pair is configurable. Two patterns: 3 and 3 (default, cheaper on mana) or 3 and 1.
 - **Crusader opener** (optional). Judge Seal of the Crusader first, on every target or only on elites and bosses.
 - **Mana.** A true mana bar, plus a three-level estimate that drops Consecration and the swap when low and calls Seal of Wisdom when nearly empty.
@@ -45,14 +45,14 @@ A setup window opens on first login. It creates the Attack macro, lists Sigil's 
 
 ![The setup window listing each button and the key it is on](docs/screenshots/setup.png)
 
-| Command | Does |
-|---|---|
-| `/sigil` | Options (also the minimap button) |
-| `/sigil setup` | Setup window |
-| `/sigil demo` | Plays every halo state outside combat |
-| `/sigil compare` | Average kill time per mob for each seal pattern, at your current level, seal pair and opener; `/sigil compare reset` clears it |
-| `/sigil check` | Saves a report of what Sigil can read; `/reload` writes it to disk |
-| `/sigil lock`, `unlock`, `reset`, `scale 0.4-1.6` | Halo position and size |
+| Command                                           | Does                                                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `/sigil`                                          | Options (also the minimap button)                                                                                              |
+| `/sigil setup`                                    | Setup window                                                                                                                   |
+| `/sigil demo`                                     | Plays every halo state outside combat                                                                                          |
+| `/sigil compare`                                  | Average kill time per mob for each seal pattern, at your current level, seal pair and opener; `/sigil compare reset` clears it |
+| `/sigil check`                                    | Saves a report of what Sigil can read; `/reload` writes it to disk                                                             |
+| `/sigil lock`, `unlock`, `reset`, `scale 0.4-1.6` | Halo position and size                                                                                                         |
 
 ![The options window](docs/screenshots/options.png)
 
@@ -99,6 +99,7 @@ On Windows, run it from Git Bash or WSL. Without `zip` it uses Windows' own `tar
 luajit tests/run.lua    # engine tests
 luajit tests/mock.lua   # whole addon against a fake client; add -v for the report
 python3 tools/gen_textures.py   # rebuild artwork (needs rsvg-convert)
+python3 tools/gen_sounds.py     # rebuild the swap sounds (plain Python)
 ```
 
 Turn on "Debug log" in the options to record every fight in detail. The log is saved in `WTF/Account/<account>/<realm>/<character>/SavedVariables/Sigil.lua` on `/reload`.

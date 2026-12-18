@@ -13,7 +13,7 @@ I built it for my own paladin. It works well for me solo and in parties; dungeon
 - A mark that tells you when to press Hammer of Justice, just before Judgement
 - When mana gets low it stops asking for the expensive stuff and calls Seal of Wisdom
 - Reminders when your aura or blessing is missing
-- Your look: pick the swap flash (pulsing ring, soft glow or none), its colour and the swap sound, make the icon fill the circle, and hide the text, the mana bar or the swing timer
+- Your look: pick the swap flash (pulsing ring, soft glow or none), its colour, the swap sound and its volume, make the icon fill the circle, and hide the text, the mana bar or the swing timer
 
 ## Setup
 

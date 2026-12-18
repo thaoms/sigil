@@ -9,8 +9,12 @@ local CHOICES = {
   consecration = { { "aoe", "3 or more enemies" }, { "always", "Always" }, { "never", "Never" } },
   recover = { { "seal", "Seal of Wisdom" }, { "blessing", "Blessing of Wisdom reminder" }, { "both", "Both" }, { "off", "Off" } },
   aura = { { "any", "Any aura" }, { "ret_aura", "Retribution Aura" }, { "devo_aura", "Devotion Aura" }, { "conc_aura", "Concentration Aura" } },
-  cue = { { "ready", "Ready check sound" }, { "warning", "Loud warning" }, { "click", "Soft click" }, { "whisper", "Whisper chime" },
-    { "ping", "Map ping" }, { "alarm", "Alarm clock" }, { "quest", "Quest complete" }, { "off", "No sound" } },
+  -- Sigil's own sounds first, then the game's, which play at whatever level the game gives them
+  cue = { { "bell", "Bell" }, { "chime", "Chime" }, { "double", "Double chime" }, { "glass", "Glass ping" }, { "harp", "Harp pluck" },
+    { "wood", "Wood block" }, { "gong", "Soft gong" }, { "rise", "Rising notes" }, { "beeps", "Two beeps" },
+    { "ready", "Game: ready check" }, { "warning", "Game: raid warning" }, { "click", "Game: soft click" }, { "whisper", "Game: whisper" },
+    { "ping", "Game: map ping" }, { "alarm", "Game: alarm clock" }, { "quest", "Game: quest complete" }, { "off", "No sound" } },
+  volume = { { "quiet", "Quiet" }, { "normal", "Normal" }, { "loud", "Loud" } },
   flash = { { "pulse", "Pulsing ring" }, { "glow", "Soft glow" }, { "off", "Off" } },
   flashColor = { { "seal", "Seal colour" }, { "gold", "Gold" }, { "white", "White" }, { "blue", "Blue" }, { "green", "Green" } },
   iconSize = { { "normal", "Normal" }, { "large", "Fill the circle" } },
@@ -51,6 +55,7 @@ local ROWS = {
   { "marks", "check", "upkeep", "Aura and blessing reminders", "Shown only when one is missing." },
   { "marks", "cycle", "aura", "Aura to keep up", "Warns if it's off or wrong." },
   { "marks", "cycle", "cue", "Swap sound", "Play lets you hear it." },
+  { "marks", "cycle", "volume", "Sound volume", "For Sigil's own sounds." },
   { "advanced", "check", "realStacks", "Use the game's stack count", "Exact in combat. Turn off to see Sigil's own count." },
   { "advanced", "check", "minimap", "Minimap button", "Left-click opens this window." },
   { "advanced", "check", "debug", "Debug log", "Records every fight in detail. Saved on /reload." },
@@ -68,6 +73,11 @@ local NEEDS = {
     return db.secondary ~= "none", "There is no second seal."
   end,
   aura = function(db) return db.upkeep ~= false, "Reminders are off." end,
+  volume = function(db)
+    if db.cue == "off" then return false, "No sound is chosen." end
+    local sound = ns.Halo.SOUNDS[db.cue]
+    return sound ~= nil and sound.file ~= nil, "Game sounds play at the game's own volume."
+  end,
 }
 
 local W, ROW_H, TOP = 520, 34, 74
