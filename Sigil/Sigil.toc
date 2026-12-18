@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: Sigil
+## Title: Sigil - Paladin Seals
 ## Notes: Shows a Retribution Paladin which seal to press and when. It never presses anything for you.
 ## Author: Narsil
 ## Version: 0.6.0

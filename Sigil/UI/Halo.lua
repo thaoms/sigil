@@ -369,6 +369,7 @@ function Halo.playCue(kind)
   if s.file then
     what = Data.MEDIA .. "Sounds\\" .. s.file .. (Halo.VOLUMES[ns.db.volume] or "") .. ".wav"
     ok, played = pcall(PlaySoundFile, what, "Master")
+    played = played and true or false   -- a file the game can't play comes back as nothing
   else
     what = (SOUNDKIT and SOUNDKIT[s[1]]) or s[2]
     ok, played = pcall(PlaySound, what, "Master")
