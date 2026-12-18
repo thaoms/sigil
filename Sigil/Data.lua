@@ -84,7 +84,7 @@ Data.defaults = {
   scale = 1, locked = false, showWhy = true, onlyCombat = false, quiet = true,
   consecration = "aoe", recover = "seal", upkeep = true, hojCue = true, howCue = true, exorcismCue = true,
   cue = "ready", attackKeys = 1, primary = "auto", secondary = "auto", opener = "off", aura = "any", pattern = "even", minimap = true, debug = false, realStacks = true, minimapAngle = 215, hideErrors = false, weave = true,
-  showMana = true, showSwing = true, showText = true, iconSize = "normal", flash = "pulse", flashColor = "gold",
+  showMana = true, showSwing = true, showText = true, iconSize = "normal", flash = "pulse", flashColor = "gold", volume = "normal",
 }
 
 -- Action slot -> binding name.

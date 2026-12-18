@@ -13,7 +13,10 @@ local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local QUIET = 0.4                -- how faint the ring is while the call is only "Attack"
 local FADE = 0.5                 -- seconds to fade down to that; coming back is instant
 Halo.MIN_SCALE, Halo.MAX_SCALE = 0.4, 1.6
-local ICON = { normal = 64, large = 128 }   -- icon size on the 220-unit grid; the disc is 144 across
+-- Icon size on the 220-unit grid. The disc is 144 across: the large icon
+-- is a little wider, because the round mask's soft edge eats into it, and
+-- the disc edge is drawn over its rim.
+local ICON = { normal = 64, large = 148 }
 -- Fixed colours for the swap flash; "seal" uses the called seal's own colour.
 Halo.FLASH_COLORS = {
   gold = { 0.91, 0.73, 0.34 }, white = { 0.93, 0.90, 0.84 },
@@ -39,16 +42,16 @@ local function tint(t, c, a)
   t:SetVertexColor(c[1], c[2], c[3], a or 1)
 end
 
--- Cuts a square spell icon into a circle. Returns false if the client can't.
+-- Cuts a square spell icon into a circle. The icon's own border is trimmed
+-- off first: cut round, it showed as a box inside the circle.
 local function makeRound(owner, icon)
-  local ok = pcall(function()
+  pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
+  return pcall(function()
     local mask = owner:CreateMaskTexture()
     mask:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetAllPoints(icon)
     icon:AddMaskTexture(mask)
   end)
-  if not ok then pcall(icon.SetTexCoord, icon, 0.07, 0.93, 0.07, 0.93) end
-  return ok
 end
 
 -- Shows the game's own icon for a call; falls back to Sigil's drawn glyph.
@@ -154,6 +157,11 @@ function Halo.create()
   f.edge = tex(art, "disc_edge", "OVERLAY", 1)
   f.burst = tex(art, "burst", "OVERLAY", 2)
   f.burst:SetAlpha(0)
+  -- the soft glow: a rim of light inside the disc edge, drawn over the icon
+  -- so the large icon can't cover it
+  f.rim = tex(art, "rim", "OVERLAY", 3)
+  f.rim:SetAlpha(0)
+  pcall(f.rim.SetBlendMode, f.rim, "ADD")
 
   -- the swap cue: a thick ring that keeps bursting outward from the halo
   local pulse = CreateFrame("Frame", nil, f)
@@ -328,7 +336,19 @@ function Halo.updateMana(level)
   pcall(bar.SetStatusBarColor, bar, c[1], c[2], c[3], 1)
 end
 
+-- Sigil's own sounds are files (tools/gen_sounds.py), all at the same level
+-- and each in three volumes. The game's sounds differ a lot in loudness and
+-- an addon cannot turn one up or down.
 Halo.SOUNDS = {
+  bell = { file = "bell" },
+  chime = { file = "chime" },
+  double = { file = "double" },
+  glass = { file = "glass" },
+  harp = { file = "harp" },
+  wood = { file = "wood" },
+  gong = { file = "gong" },
+  rise = { file = "rise" },
+  beeps = { file = "beeps" },
   ready = { "READY_CHECK", 8960 },
   warning = { "RAID_WARNING", 8959 },
   click = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
@@ -337,6 +357,7 @@ Halo.SOUNDS = {
   alarm = { "ALARM_CLOCK_WARNING_3", 12889 },
   quest = { "IG_QUEST_LIST_COMPLETE", 878 },
 }
+Halo.VOLUMES = { quiet = "_quiet", normal = "", loud = "_loud" }
 
 -- A sound that does not play is recorded even with the debug log off, once
 -- per sound: with the game's sound turned off every one of them fails.
@@ -344,11 +365,17 @@ local silent = {}
 function Halo.playCue(kind)
   local s = Halo.SOUNDS[kind]
   if not s then return end
-  local id = (SOUNDKIT and SOUNDKIT[s[1]]) or s[2]
-  local ok, played = pcall(PlaySound, id, "Master")
+  local what, ok, played
+  if s.file then
+    what = Data.MEDIA .. "Sounds\\" .. s.file .. (Halo.VOLUMES[ns.db.volume] or "") .. ".wav"
+    ok, played = pcall(PlaySoundFile, what, "Master")
+  else
+    what = (SOUNDKIT and SOUNDKIT[s[1]]) or s[2]
+    ok, played = pcall(PlaySound, what, "Master")
+  end
   if (not ok or played == false) and not silent[kind] then
     silent[kind] = true
-    ns.Game.log("error: sound %s (%s) did not play", tostring(kind), tostring(id))
+    ns.Game.log("error: sound %s (%s) did not play", tostring(kind), tostring(what))
   end
 end
 
@@ -501,19 +528,26 @@ function Halo.animate(now)
     if left <= 0 then f.burst:SetAlpha(0); f.burstUntil = nil else f.burst:SetAlpha(left / 0.6) end
   end
   if f.pulsing and f.flashMode == "glow" then
-    -- calm: the disc edge breathes in the flash colour; nothing grows or blinks
+    -- calm: a rim of light over the icon, the disc edge and the glow behind
+    -- the halo breathe together in the flash colour; nothing grows or blinks
     local wave = 0.5 + 0.5 * math.sin(now * math.pi * 2 / 1.6)
+    local color = f.flashColor or Data.color.gold
     f.pulse:SetAlpha(0)
-    tint(f.edge, f.flashColor or Data.color.gold, 0.45 + 0.55 * wave)
+    tint(f.edge, color, 0.45 + 0.55 * wave)
+    tint(f.rim, color)
+    f.rim:SetAlpha(0.3 + 0.7 * wave)
+    tint(f.glow, color, (0.6 + 0.4 * wave) * shown)
     f.key:SetAlpha(shown)
   elseif f.pulsing then
     local phase = (now % 0.9) / 0.9
     local size = SIZE * (0.9 + 0.35 * phase)
     f.pulseFrame:SetSize(size, size)
     f.pulse:SetAlpha(0.7 * (1 - phase * phase))
+    f.rim:SetAlpha(0)
     -- the key number blinks too, so the cue is visible even at a glance
     f.key:SetAlpha(phase < 0.5 and 1 or 0.45)
   else
+    f.rim:SetAlpha(0)
     f.key:SetAlpha(shown)
   end
 end
