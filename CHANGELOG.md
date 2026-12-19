@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+From player feedback on CurseForge:
+
+- Add configurable halo alerts and layout (no-issue)
+- Alert sound timing can be limited to the moment three stacks are ready to twist
+- Keybind labels, the next-spell preview and all side marks can be hidden independently
+- Hammer of Wrath and Exorcism can replace the main circle call instead of appearing beside it
+- The ability icon, stack arcs and swing ring can be resized separately, and the whole halo now scales down to 20%
+- The small yellow triangle above the halo is removed
+- A Cooldown Manager false negative no longer clears the active seal and repeatedly calls Seal of Command
+
 ## 0.6.0
 
 From player feedback on CurseForge:

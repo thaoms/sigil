@@ -172,15 +172,17 @@ function Engine.decide(view, settings)
   end
 
   if view.combat then
+    local howReady = settings.howCue ~= false and known.how and view.usable and view.usable.how == true
+      and (view.ready and view.ready.how) ~= false and afford.how ~= false
+    local exorcismReady = settings.exorcismCue ~= false and known.exorcism and view.usable and view.usable.exorcism == true
+      and (view.ready and view.ready.exorcism) ~= false and afford.exorcism ~= false
     -- Hammer of Wrath only works on a low target, so it can't be in the
     -- Attack macro: a failed cast there would stop Holy Strike.
-    if settings.howCue ~= false and known.how and view.usable and view.usable.how == true
-      and (view.ready and view.ready.how) ~= false and afford.how ~= false then
+    if howReady and settings.howPlacement ~= "main" then
       out.side[#out.side + 1] = "how"
     end
     -- Exorcism only works on undead and demons; same reason, same mark.
-    if settings.exorcismCue ~= false and known.exorcism and view.usable and view.usable.exorcism == true
-      and (view.ready and view.ready.exorcism) ~= false and afford.exorcism ~= false then
+    if exorcismReady and settings.exorcismPlacement ~= "main" then
       out.side[#out.side + 1] = "exorcism"
     end
     local cons = settings.consecration or "aoe"
@@ -195,6 +197,11 @@ function Engine.decide(view, settings)
     if settings.hojCue ~= false and known.hoj and ready.hoj and seal == "command"
       and (view.judgementRemains or 99) <= STUN_WINDOW and afford.hoj ~= false then
       out.side[#out.side + 1] = "hoj"
+    end
+    if howReady and settings.howPlacement == "main" then
+      out.main = call("how", "Target is low enough.", true)
+    elseif exorcismReady and settings.exorcismPlacement == "main" then
+      out.main = call("exorcism", "Target is undead or a demon.", true)
     end
   end
 

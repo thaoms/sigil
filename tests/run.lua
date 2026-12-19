@@ -278,6 +278,20 @@ test("exorcism mark only when the game says it can be cast", function()
   eq(#side({ usable = { exorcism = true }, ready = { exorcism = true } }, { exorcismCue = false }), 0, "turned off")
 end)
 
+test("execute spells can replace the main call", function()
+  local t = Tracker.new()
+  t:castSeal("command", 0)
+  local known = { command = true, righteousness = true, how = true, exorcism = true }
+  local base = { now = 1, known = known, usable = { how = true, exorcism = true }, ready = { how = true, exorcism = true } }
+  local out = Engine.decide(view(t, base), { howPlacement = "main" })
+  eq(out.main.id, "how")
+  eq(#out.side, 1)
+  eq(out.side[1], "exorcism")
+  out = Engine.decide(view(t, base), { howPlacement = "side", exorcismPlacement = "main" })
+  eq(out.main.id, "exorcism")
+  eq(out.side[1], "how")
+end)
+
 test("out of combat with no target: idle, drink mark when low", function()
   local t = Tracker.new()
   local d = Engine.decide({ known = ALL, manaLevel = 2, auraMissing = true }, {})

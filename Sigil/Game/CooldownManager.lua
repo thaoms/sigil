@@ -86,17 +86,7 @@ function Game.watchCooldownManager(now)
     if mine == state.seal then c.sealAgree = c.sealAgree + 1
     elseif mine then c.sealDown = c.sealDown + 1
     else c.sealUp = c.sealUp + 1 end
-    local fresh = t.sealExpires and (t.sealExpires - Tracker.SEAL_DURATION) > now - 0.8   -- just cast: button not lit yet
-    if mine and not state.seal and not fresh then
-      c.sealDownRun = (c.sealDownRun or 0) + 1
-      if c.sealDownRun >= 2 then
-        Game.log("cooldown manager drift: seal is gone, dropping counted %s", tostring(t.seal))
-        t.seal, t.sealExpires = nil, nil
-        c.fixes = (c.fixes or 0) + 1
-        c.sealDownRun = 0
-      end
-    else
-      c.sealDownRun = 0
-    end
+    -- why: the Cooldown Manager can be absent or briefly unreadable, so only cast events and real auras clear a seal
+    c.sealDownRun = 0
   end
 end

@@ -18,6 +18,9 @@ local CHOICES = {
   flash = { { "pulse", "Pulsing ring" }, { "glow", "Soft glow" }, { "off", "Off" } },
   flashColor = { { "seal", "Seal colour" }, { "gold", "Gold" }, { "white", "White" }, { "blue", "Blue" }, { "green", "Green" } },
   iconSize = { { "normal", "Normal" }, { "large", "Fill the circle" } },
+  cueTrigger = { { "call", "Seal or ability call" }, { "twist", "At 3 stacks" } },
+  howPlacement = { { "side", "Side mark" }, { "main", "Main circle" } },
+  exorcismPlacement = { { "side", "Side mark" }, { "main", "Main circle" } },
   pattern = { { "burst", "3 main seal, 1 second" }, { "even", "3 main seal, 3 second" } },
   primary = { { "auto", "Automatic" }, { "command", "Seal of Command" }, { "righteousness", "Seal of Righteousness" } },
   secondary = { { "auto", "Automatic" }, { "righteousness", "Seal of Righteousness" }, { "command", "Seal of Command" },
@@ -30,10 +33,16 @@ local TABS = { { "halo", "Halo" }, { "seals", "Seals" }, { "marks", "Marks" }, {
 
 -- tab, kind, setting, title, help line
 local ROWS = {
-  { "halo", "size", "scale", "Size", "From 40% to 160%. The text keeps its size." },
+  { "halo", "size", "scale", "Halo size", "From 20% to 160%. The text keeps its size." },
+  { "halo", "size", "iconScale", "Ability icon size", "Scales the icon inside the central circle." },
+  { "halo", "size", "stackScale", "Stack arc size", "Scales the three Unsealed Wrath arcs." },
+  { "halo", "size", "swingScale", "Swing ring size", "Scales the outer swing timer independently." },
   { "halo", "check", "locked", "Lock position", "Unlock to drag the halo." },
   { "halo", "check", "onlyCombat", "Only when fighting", "Hide the halo when you have no target." },
   { "halo", "check", "quiet", "Fade while attacking", "Faint ring and no text until a seal is called." },
+  { "halo", "check", "showKeys", "Show keybinds", "Show the key on the main and side spells." },
+  { "halo", "check", "showNext", "Show next spell", "Preview the spell that follows the current call." },
+  { "halo", "check", "showSide", "Show side spells", "Show marks beside the halo; turn off individual ones on Marks." },
   { "halo", "check", "showText", "Show text", "Name, reason and reminders under the halo." },
   { "halo", "check", "showWhy", "Show the reason line", "A short line under the halo saying why." },
   { "halo", "check", "showMana", "Mana bar", "The bar under the halo." },
@@ -51,10 +60,13 @@ local ROWS = {
   { "marks", "cycle", "consecration", "Consecration", "Kept longer on big pulls." },
   { "marks", "check", "hojCue", "Hammer of Justice mark", "Shown just before Judgement is ready." },
   { "marks", "check", "howCue", "Hammer of Wrath mark", "Shown when the target is low enough." },
+  { "marks", "cycle", "howPlacement", "Hammer of Wrath position", "Side mark, or the next call in the main circle." },
   { "marks", "check", "exorcismCue", "Exorcism mark", "Shown on undead and demons." },
+  { "marks", "cycle", "exorcismPlacement", "Exorcism position", "Side mark, or the next call in the main circle." },
   { "marks", "check", "upkeep", "Aura and blessing reminders", "Shown only when one is missing." },
   { "marks", "cycle", "aura", "Aura to keep up", "Warns if it's off or wrong." },
-  { "marks", "cycle", "cue", "Swap sound", "Play lets you hear it." },
+  { "marks", "cycle", "cueTrigger", "Sound timing", "On every urgent call, or only when three stacks are ready to twist." },
+  { "marks", "cycle", "cue", "Alert sound", "Play lets you hear it." },
   { "marks", "cycle", "volume", "Sound volume", "For Sigil's own sounds." },
   { "advanced", "check", "realStacks", "Use the game's stack count", "Exact in combat. Turn off to see Sigil's own count." },
   { "advanced", "check", "minimap", "Minimap button", "Left-click opens this window." },
@@ -78,11 +90,19 @@ local NEEDS = {
     local sound = ns.Halo.SOUNDS[db.cue]
     return sound ~= nil and sound.file ~= nil, "Game sounds play at the game's own volume."
   end,
+  howPlacement = function(db) return db.howCue ~= false, "Hammer of Wrath mark is off." end,
+  exorcismPlacement = function(db) return db.exorcismCue ~= false, "Exorcism mark is off." end,
 }
 
 local W, ROW_H, TOP = 520, 34, 74
 local STEP_W, VALUE_W, PLAY_W = 22, 190, 46
 local HALO_ROOM = 170            -- from the halo's centre to the window: clears its side marks and text
+local SIZE_LIMITS = {
+  scale = { ns.Halo.MIN_SCALE, ns.Halo.MAX_SCALE },
+  iconScale = { ns.Halo.MIN_PART_SCALE, ns.Halo.MAX_PART_SCALE },
+  stackScale = { ns.Halo.MIN_PART_SCALE, ns.Halo.MAX_PART_SCALE },
+  swingScale = { ns.Halo.MIN_PART_SCALE, ns.Halo.MAX_PART_SCALE },
+}
 
 local function choiceAt(key)
   local list = CHOICES[key]
@@ -110,7 +130,8 @@ end
 
 function Options.apply(key)
   local db = ns.db
-  if key == "locked" or key == "scale" or key == "showMana" or key == "showSwing" or key == "iconSize" then
+  if key == "locked" or key == "scale" or key == "showMana" or key == "showSwing"
+    or key == "iconSize" or key == "iconScale" or key == "stackScale" or key == "swingScale" then
     ns.Halo.applyLayout()
   end
   if key == "minimap" then ns.MinimapButton.apply() end
@@ -160,10 +181,12 @@ local function addRow(f, page, y, row)
     f.controls[key] = cb
   elseif kind == "size" then
     sub:SetWidth(W - 120)
-    f.sizeText = name
+    f.sizeTexts = f.sizeTexts or {}
+    f.sizeTexts[key] = name
     local function resize(by)
-      ns.db.scale = math.max(ns.Halo.MIN_SCALE, math.min(ns.Halo.MAX_SCALE, (ns.db.scale or 1) + by))
-      Options.apply("scale")
+      local limits = SIZE_LIMITS[key]
+      ns.db[key] = math.max(limits[1], math.min(limits[2], (ns.db[key] or 1) + by))
+      Options.apply(key)
     end
     local plus = ns.button(page, "+", 28, function() resize(0.1) end)
     plus:SetPoint("TOPRIGHT", page, "TOPLEFT", right, y)
@@ -281,7 +304,10 @@ function Options.refresh()
       if control.play then setEnabled(control.play, db.cue ~= "off") end
     end
   end
-  f.sizeText:SetText(("Size: %d%%"):format((db.scale or 1) * 100 + 0.5))
+  local labels = { scale = "Halo size", iconScale = "Ability icon size", stackScale = "Stack arc size", swingScale = "Swing ring size" }
+  for key, text in pairs(f.sizeTexts or {}) do
+    text:SetText(("%s: %d%%"):format(labels[key], (db[key] or 1) * 100 + 0.5))
+  end
 end
 
 function Options.select(tab)
