@@ -4,7 +4,7 @@ A next-ability helper for Retribution Paladins in World of Warcraft: Forever.
 
 Sigil shows which seal to press and when, your Unsealed Wrath stacks, your swing timer and your mana, all in one halo. It never presses anything for you.
 
-Version 0.6.0, for WoW Forever 1.60.1 (`## Interface: 16001`).
+Version 0.7.0, for WoW Forever 1.60.1 (`## Interface: 16001`).
 
 | A seal is called                                                                  | The opener                                                                            | Out of combat                                                                             |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -16,8 +16,9 @@ Version 0.6.0, for WoW Forever 1.60.1 (`## Interface: 16001`).
 
 - **One halo.** The spell icon and key to press in the middle, three arcs for Unsealed Wrath stacks, an outer ring for your swing timer, a mana bar underneath.
 - **Quiet until it matters.** All attacks sit on one macro key. While that is all there is to press, the halo fades back to a faint ring with no text; it returns at full strength, pulses and plays a sound when a seal key is needed. "Fade while attacking" in the options turns the fading off.
-- **Small if you want it.** The ring scales from 40% to 160%; the text keeps its size.
-- **Your look.** Pick the swap flash (pulsing ring, soft glow or none) and its colour, the icon size, and the swap sound with its volume (nine sounds of Sigil's own, or one of the game's); hide the text, the mana bar or the swing timer.
+- **Small if you want it.** The ring scales from 20% to 160%; the text keeps its size. Resize the ability icon, stack arcs and swing ring separately.
+- **Your look.** Pick the swap flash (pulsing ring, soft glow or none) and its colour; hide keybinds, text, the mana bar, the swing timer, the next-spell preview or side marks.
+- **Cues your way.** Pick a swap sound and volume, then play it on an urgent call or when three stacks are ready to twist. Place Hammer of Wrath and Exorcism in the main circle or keep them as side marks.
 - **Seal weave.** Build three stacks on one seal, swap to the other, release. Command and Righteousness by default; the pair is configurable. Two patterns: 3 and 3 (default, cheaper on mana) or 3 and 1.
 - **Crusader opener** (optional). Judge Seal of the Crusader first, on every target or only on elites and bosses.
 - **Mana.** A true mana bar, plus a three-level estimate that drops Consecration and the swap when low and calls Seal of Wisdom when nearly empty.
@@ -52,7 +53,7 @@ A setup window opens on first login. It creates the Attack macro, lists Sigil's 
 | `/sigil demo`                                     | Plays every halo state outside combat                                                                                          |
 | `/sigil compare`                                  | Average kill time per mob for each seal pattern, at your current level, seal pair and opener; `/sigil compare reset` clears it |
 | `/sigil check`                                    | Saves a report of what Sigil can read; `/reload` writes it to disk                                                             |
-| `/sigil lock`, `unlock`, `reset`, `scale 0.4-1.6` | Halo position and size                                                                                                         |
+| `/sigil lock`, `unlock`, `reset`, `scale 0.2-1.6` | Halo position and size                                                                                                         |
 
 ![The options window](docs/screenshots/options.png)
 

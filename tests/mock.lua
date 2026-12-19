@@ -333,6 +333,29 @@ do
   PlaySound, ns.db.debug, SigilCharDB.log = oldPlay, debug, log
 end
 
+do
+  local oldPlay, plays = PlaySound, 0
+  PlaySound = function() plays = plays + 1 return true end
+  local f = ns.Halo.frame
+  local oldTrigger, oldCue, oldKeys, oldNext, oldSide =
+    ns.db.cueTrigger, ns.db.cue, ns.db.showKeys, ns.db.showNext, ns.db.showSide
+  ns.db.cue, ns.db.cueTrigger = "ping", "twist"
+  ns.Halo.render({ main = { id = "righteousness", why = "Swap.", urgent = true }, seal = "command",
+    stored = "command", stacks = 2, side = {}, marks = {} })
+  expect("twist sound does not play on the seal call at two stacks", plays, 0)
+  ns.Halo.render({ main = { id = "righteousness", why = "Swap.", urgent = true }, seal = "command",
+    stored = "command", stacks = 3, side = {}, marks = {} })
+  expect("twist sound plays when the third stack is ready", plays, 1)
+  ns.db.showKeys, ns.db.showNext, ns.db.showSide = false, false, false
+  ns.Halo.render({ main = { id = "command", why = "No seal.", urgent = true }, stacks = 0,
+    next = "righteousness", side = { "exorcism" }, marks = {} })
+  expect("keybinds can be hidden", f.key.text, "")
+  expect("next and side spells can be hidden", f.orbs[1].shown, false)
+  ns.db.cueTrigger, ns.db.cue, ns.db.showKeys, ns.db.showNext, ns.db.showSide =
+    oldTrigger, oldCue, oldKeys, oldNext, oldSide
+  PlaySound = oldPlay
+end
+
 -- a new character gets the calm flash colour
 expect("the swap flash is gold unless the player picks the seal colour", ns.Data.defaults.flashColor, "gold")
 
@@ -347,7 +370,7 @@ do
   expect("options open on the Halo tab", f.pages.halo.shown, true)
   expect("the other tabs are hidden", f.pages.seals.shown, false)
   for _, tab in ipairs({ "halo", "seals", "marks", "advanced" }) do
-    expect("the " .. tab .. " tab fits one column", f.pages[tab].count <= 11, true)
+    expect("the " .. tab .. " tab fits one column", f.pages[tab].count <= 17, true)
   end
   O.select("seals")
   expect("picking a tab shows it", f.pages.seals.shown, true)
@@ -484,9 +507,14 @@ Sigil_OnAddonCompartmentClick()
 -- cooldown manager watching
 BuffIconCooldownViewer = widget("Frame")
 local echoItem = setmetatable({ cooldownID = 200341 }, { __index = function() return nil end })
-function BuffIconCooldownViewer:GetChildren() return echoItem end
+local sealItem = setmetatable({ cooldownID = 200339, auraInstanceID = SECRET }, { __index = function() return nil end })
+function BuffIconCooldownViewer:GetChildren() return echoItem, sealItem end
 world.combat = true; fire("PLAYER_REGEN_DISABLED"); tick(1.0)
 expect("cooldown manager button found", ns.Game.cdm.found[200341], "BuffIconCooldownViewer")
+ns.Game.tracker.seal, ns.Game.tracker.sealExpires = "command", clock + 30
+sealItem.auraInstanceID = nil; tick(0.8)
+expect("a down seal bit never erases the counted seal", ns.Game.tracker.seal, "command")
+sealItem.auraInstanceID = SECRET
 echoItem.auraInstanceID = SECRET; tick(0.6)
 expect("a secret instance id reads as up", ns.Game.readCooldownManager().echo, true)
 local stackFs = widget("FontString"); stackFs.text = SECRET
@@ -659,7 +687,7 @@ do
   expect("the ring is scaled", scales.ring, 0.5)
   expect("the text is scaled back by as much", scales.text, 2)
   SlashCmdList.SIGIL("scale 0.1")
-  expect("the ring stops at 40%", ns.db.scale, 0.4)
+  expect("the ring stops at 20%", ns.db.scale, 0.2)
   SlashCmdList.SIGIL("scale 1")
 
   -- a demo must not cover a real fight
@@ -781,6 +809,8 @@ do
   local f = ns.Halo.frame
   local sizes = {}
   f.icon.SetSize = function(_, w) sizes.icon = w end
+  f.stacksFrame.SetSize = function(_, w) sizes.stacks = w end
+  f.swing.SetSize = function(_, w) sizes.swing = w end
   ns.db.quiet = false
   world.combat = true; fire("PLAYER_REGEN_DISABLED")
   ns.Game.tracker.seal, ns.Game.tracker.stacks, ns.Game.tracker.stored = nil, 0, nil
@@ -823,7 +853,16 @@ do
   ns.db.iconSize = "normal"; ns.Options.apply("iconSize")
   expect("the large icon covers the whole disc, which is 144 of the halo's 220 units across", large > 176 * 144 / 220, true)
   expect("the normal icon leaves room for the key number", sizes.icon < large / 2, true)
+  ns.db.iconScale = 0.5; ns.Options.apply("iconScale")
+  local smallIcon = sizes.icon
+  ns.db.stackScale = 1.25; ns.db.swingScale = 0.75
+  ns.Options.apply("stackScale"); ns.Options.apply("swingScale")
+  expect("the icon scales independently", smallIcon < 176 * 64 / 220, true)
+  expect("the stack arcs scale independently", sizes.stacks, 220)
+  expect("the swing ring scales independently", sizes.swing, 132)
+  ns.db.iconScale, ns.db.stackScale, ns.db.swingScale = 1, 1, 1
   f.icon.SetSize = nil
+  f.stacksFrame.SetSize, f.swing.SetSize = nil, nil
 end
 
 -- commands

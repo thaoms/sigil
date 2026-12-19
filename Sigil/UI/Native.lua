@@ -31,12 +31,12 @@ end
 
 -- The game hands Sigil the button for one Echo buff; this turns it into one arc.
 -- Runs whenever the game first draws that buff, which can be mid-fight.
-local function initializeArc(button, halo, seal, i)
+local function initializeArc(button, area, seal, i)
   button:EnableMouse(false)
   button:ClearAllPoints()
-  button:SetAllPoints(halo)
+  button:SetAllPoints(area)
   local bar = CreateFrame("StatusBar", nil, button)
-  bar:SetAllPoints(halo)
+  bar:SetAllPoints(area)
   bar:SetStatusBarTexture(Data.MEDIA .. "stack" .. i)
   local c = Data.color[seal] or Data.color.gold
   bar:SetStatusBarColor(c[1], c[2], c[3], 1)
@@ -51,15 +51,15 @@ local function initializeArc(button, halo, seal, i)
   end
 end
 
-local function newArc(wrap, halo, seal, id, i)
+local function newArc(wrap, area, seal, id, i)
   local c = CreateFrame("AuraContainer", nil, wrap, "CustomAuraContainerTemplate")
   c:SetEnabled(false)
   c:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
-  c:SetAllPoints(halo)
+  c:SetAllPoints(area)
   c:SetUnit("player")
   c:AddAuraSlot("Echo", "HELPFUL", {
     candidateFilters = { includeSpellIDs = { [id] = true } },
-    initializeFrame = function(button) initializeArc(button, halo, seal, i) end,
+    initializeFrame = function(button) initializeArc(button, area, seal, i) end,
   })
   c:SetAuraSlotEnabled("Echo", true)
   c:SetEnabled(true)
@@ -83,14 +83,14 @@ function Native.build()
   local ok, err = pcall(function()
     -- one wrapper frame Sigil owns, between the arcs and the labels
     local wrap = CreateFrame("Frame", nil, f.art)
-    wrap:SetAllPoints(f)
+    wrap:SetAllPoints(f.stacksFrame)
     wrap:SetFrameLevel(f.art:GetFrameLevel() + 1)
     wrap:SetAlpha(0)
     Native.wrap = wrap
     Native.containers = {}
     for seal, id in pairs(Data.echo) do
       for i = 1, MAX do
-        Native.containers[#Native.containers + 1] = newArc(wrap, f, seal, id, i)
+        Native.containers[#Native.containers + 1] = newArc(wrap, f.stacksFrame, seal, id, i)
       end
     end
   end)

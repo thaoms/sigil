@@ -193,7 +193,7 @@ local function command(msg)
     ns.Halo.applyLayout()
     ns.say(("Halo size: %d%%."):format(db.scale * 100 + 0.5))
   else
-    ns.say("Commands: /sigil (options), setup, lock, unlock, demo, compare, check, macro, reset, scale 0.4-1.6")
+    ns.say("Commands: /sigil (options), setup, lock, unlock, demo, compare, check, macro, reset, scale 0.2-1.6")
   end
 end
 

@@ -12,7 +12,8 @@ local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local QUIET = 0.4                -- how faint the ring is while the call is only "Attack"
 local FADE = 0.5                 -- seconds to fade down to that; coming back is instant
-Halo.MIN_SCALE, Halo.MAX_SCALE = 0.4, 1.6
+Halo.MIN_SCALE, Halo.MAX_SCALE = 0.2, 1.6
+Halo.MIN_PART_SCALE, Halo.MAX_PART_SCALE = 0.5, 1.5
 -- Icon size on the 220-unit grid. The disc is 144 across: the large icon
 -- is a little wider, because the round mask's soft edge eats into it, and
 -- the disc edge is drawn over its rim.
@@ -140,10 +141,11 @@ function Halo.create()
   art:SetFrameLevel(f:GetFrameLevel() + 3)
   f.art = art
 
-  f.notch = tex(art, "notch", "ARTWORK", 2)
-  tint(f.notch, Data.color.gold)
+  f.stacksFrame = CreateFrame("Frame", nil, art)
+  f.stacksFrame:SetPoint("CENTER")
+  f.stacksFrame:SetSize(SIZE, SIZE)
   f.stacks = {}
-  for i = 1, 3 do f.stacks[i] = tex(art, "stack" .. i, "ARTWORK", 1) end
+  for i = 1, 3 do f.stacks[i] = tex(f.stacksFrame, "stack" .. i, "ARTWORK", 1) end
   f.disc = tex(art, "disc", "ARTWORK", 2)
 
   -- the spell's own icon, cut round and centred on the dark disc. Its size
@@ -257,11 +259,24 @@ function Halo.applyLayout()
   f.icon:ClearAllPoints()
   f.icon:SetPoint("CENTER", 0, large and 0 or 12 * U)
   local side = (large and ICON.large or ICON.normal) * U
+    * math.max(Halo.MIN_PART_SCALE, math.min(Halo.MAX_PART_SCALE, db.iconScale or 1))
   f.icon:SetSize(side, side)
+  f.glyph:ClearAllPoints()
+  f.glyph:SetPoint("CENTER", 0, 10 * U)
+  local glyphSide = 70 * U * math.max(Halo.MIN_PART_SCALE, math.min(Halo.MAX_PART_SCALE, db.iconScale or 1))
+  f.glyph:SetSize(glyphSide, glyphSide)
   if f.manaBar then
     if db.showMana == false then f.manaBar:Hide() elseif not f.manaBarBroken then f.manaBar:Show() end
   end
+  f.stacksFrame:ClearAllPoints()
+  f.stacksFrame:SetPoint("CENTER")
+  local stackScale = math.max(Halo.MIN_PART_SCALE, math.min(Halo.MAX_PART_SCALE, db.stackScale or 1))
+  f.stacksFrame:SetSize(SIZE * stackScale, SIZE * stackScale)
   if f.swing then
+    f.swing:ClearAllPoints()
+    f.swing:SetPoint("CENTER")
+    local swingScale = math.max(Halo.MIN_PART_SCALE, math.min(Halo.MAX_PART_SCALE, db.swingScale or 1))
+    f.swing:SetSize(SIZE * swingScale, SIZE * swingScale)
     if db.showSwing == false then f.swing:Hide() else f.swing:Show() end
   end
   local scale = math.max(Halo.MIN_SCALE, math.min(Halo.MAX_SCALE, db.scale or 1))
@@ -380,6 +395,14 @@ function Halo.playCue(kind)
   end
 end
 
+local function cueToken(d, db)
+  if db.cueTrigger == "twist" then
+    if (d.stacks or 0) >= 3 and d.stored and d.stored == d.seal then return "twist:" .. d.stored end
+    return nil
+  end
+  return d.main.urgent and d.main.id or nil
+end
+
 -- Draws one decision from the engine.
 function Halo.render(d, demo)
   local f, db, Game = Halo.frame, ns.db, ns.Game
@@ -430,7 +453,8 @@ function Halo.render(d, demo)
   Halo.updateMana(d.mana)
 
   local lines = 0
-  setText(f.key, idle and "" or (demo and demo.keys[main.id] or Game.keyFor(main.id) or ""))
+  local key = db.showKeys ~= false and not idle and (demo and demo.keys[main.id] or Game.keyFor(main.id)) or ""
+  setText(f.key, key)
   if titled then
     setText(f.name, (main.id == "attack") and "Attack" or Game.name(main.id))
     f.name:SetTextColor(0.5 + c[1] * 0.5, 0.5 + c[2] * 0.5, 0.5 + c[3] * 0.5)
@@ -443,27 +467,33 @@ function Halo.render(d, demo)
   end
 
   local slot = 1
-  if d.next then
+  if db.showNext ~= false and d.next then
     setOrb(f.orbs[slot], d.next, demo and demo.keys[d.next] or Game.keyFor(d.next), 0.75)
     slot = slot + 1
   end
-  for _, id in ipairs(d.side) do
-    if slot <= 3 then
-      setOrb(f.orbs[slot], id, demo and demo.keys[id] or Game.keyFor(id), 1)
-      slot = slot + 1
+  if db.showSide ~= false then
+    for _, id in ipairs(d.side) do
+      if slot <= 3 then
+        setOrb(f.orbs[slot], id, demo and demo.keys[id] or Game.keyFor(id), 1)
+        slot = slot + 1
+      end
     end
+  end
+  for _, orb in ipairs(f.orbs) do
+    if db.showKeys == false then orb.key:SetText("") end
   end
   for i = slot, 3 do f.orbs[i]:Hide() end
 
   local marks = {}
+  local token = cueToken(d, db)
   if not showText then
     -- visual only: no name, reason or reminder lines, and no plate behind them
     setText(f.marks, "")
     f.plate:Hide()
-    if main.urgent and main.id ~= f.lastUrgent and not demo and db.cue ~= "off" then
+    if token and token ~= f.lastCue and not demo and db.cue ~= "off" then
       Halo.playCue(db.cue or "ready")
     end
-    f.lastUrgent = main.urgent and main.id or nil
+    f.lastCue = token
     return
   end
   local wanted = db.aura ~= "any" and Game.known[db.aura] and Game.name(db.aura) or nil
@@ -499,10 +529,10 @@ function Halo.render(d, demo)
     f.plate:Show()
   end
 
-  if main.urgent and main.id ~= f.lastUrgent and not demo and db.cue ~= "off" then
+  if token and token ~= f.lastCue and not demo and db.cue ~= "off" then
     Halo.playCue(db.cue or "ready")
   end
-  f.lastUrgent = main.urgent and main.id or nil
+  f.lastCue = token
 end
 
 -- Per-frame motion: the fade to and from the quiet state, the swap pulse
