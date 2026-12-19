@@ -4,7 +4,7 @@ A next-ability helper for Retribution Paladins in World of Warcraft: Forever.
 
 Sigil shows which seal to press and when, your Unsealed Wrath stacks, your swing timer and your mana, all in one halo. It never presses anything for you.
 
-Version 0.7.0, for WoW Forever 1.60.1 (`## Interface: 16001`).
+Version 0.7.1, for WoW Forever 1.60.1 (`## Interface: 16001`).
 
 | A seal is called                                                                  | The opener                                                                            | Out of combat                                                                             |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -66,8 +66,9 @@ Suggested bar, as in the screenshot: 1 the Attack macro, 2 Seal of the Crusader 
 The game hides buffs, mana, damage and cooldown times from addons during combat. Sigil works from what is left:
 
 - **The stack arcs are drawn by the game.** Sigil tells the game's aura display which buff to show on each arc, and the game fills them from your real Unsealed Wrath stacks, in the seal's colour, even in combat. Sigil never reads the number. If the client doesn't offer that, the arcs show Sigil's own count instead. The technique comes from the Unsealed Wrath Tracker addon.
-- **The swap call runs on Sigil's own count.** Every swing adds a stack, unless a miss on your target arrives when your swing's result is due (0.25 to 1.1 seconds after it). That rule applies solo only: in party play the target's misses in that window were all other players', so in a group misses are not counted and your own rare miss can leave the count one high.
-- **Only signals the game confirms correct the count:** the Cooldown Manager showing the stack buff gone or present, Seal of Command extra hits that reveal a release, and the real buff after every fight.
+- **The swap call runs on Sigil's own count.** Every swing adds a stack, unless a miss on your target arrives when your swing's result is due (0.25 to 1.1 seconds after it). That rule applies solo only: in a group the game does not identify whose swing missed. Swap calls remain estimates and Sigil warns you; the game-drawn arcs show the actual stacks when available.
+- **Cooldown Manager disagreements are warnings, not corrections.** Its up/down bit cannot establish the exact stack count or stored seal and may be wrong. Seal of Command extra hits can reveal a release, and readable buffs correct the estimate after a fight.
+- **The active seal can be unknown.** After a reload in combat, Sigil warns rather than claiming no seal is active until it sees a seal cast or can read your buffs. An early removal during combat may still go unnoticed when the game hides it; check your buffs if the recommendation looks wrong.
 - **Who missed** can't be seen: addons get no combat log on this client, and the Combat Log tab passes no fight lines to them (tested live).
 - **Mana level** comes from which spells the game says you can afford. The bar shows the true value, drawn by the game; Sigil cannot read it.
 
@@ -79,8 +80,9 @@ Code layout:
 
 ## Tested
 
+- Version 0.7.1 was tested in the simulator, not yet in live WoW.
 - Solo, in live fights: the stack count matched the real buff in 50 consecutive fights across both patterns, and the Cooldown Manager's signal agreed with Sigil in over 2,000 checks with no disagreement.
-- Seen working live: the Crusader opener, the low-mana level with its drink reminder, the game-drawn stack arcs, Seal of Wisdom at low mana, the Consecration mark on packs, and a Cooldown Manager correction in a party.
+- Seen working live in earlier versions: the Crusader opener, the low-mana level with its drink reminder, the game-drawn stack arcs, Seal of Wisdom at low mana, and the Consecration mark on packs.
 - In a party (a few fights), the miss rule undid 3 swings that had in fact landed, so it now applies solo only.
 - Not yet seen in a live fight: dungeons and raids.
 

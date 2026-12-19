@@ -147,6 +147,7 @@ function Options.apply(key)
     if db.hideErrors then pcall(UIErrorsFrame.UnregisterEvent, UIErrorsFrame, "UI_ERROR_MESSAGE")
     else pcall(UIErrorsFrame.RegisterEvent, UIErrorsFrame, "UI_ERROR_MESSAGE") end
   end
+  if key == "primary" or key == "secondary" or key == "weave" then ns.Game.manaAt = nil end
   if key == "primary" or key == "secondary" or key == "opener" or key == "recover" then ns.Game.scanKeys() end
   if key == "attackKeys" then
     if db.attackKeys ~= 2 then ns.Game.macroState = ns.Game.ensureMacro() end

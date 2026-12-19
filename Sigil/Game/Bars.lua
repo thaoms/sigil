@@ -93,7 +93,7 @@ local function writtenMacro(sent)
   return index > 0 and plain(try(GetMacroBody, index)) or sent
 end
 
-function Game.ensureMacro()
+function Game.ensureMacro(force)
   if Game.inCombat or (InCombatLockdown and InCombatLockdown()) then return "combat" end
   local body = Game.macroBody()
   if not body:find("/cast") then return "none" end
@@ -102,7 +102,8 @@ function Game.ensureMacro()
   if index > 0 then
     local current = plain(try(GetMacroBody, index))
     if current == body then db.macroBody = current return "ok" end
-    if current and db.macroBody and current ~= db.macroBody then return "custom" end
+    if not current then return "failed" end
+    if not force and current ~= db.macroBody then return "custom" end
     local ok = pcall(EditMacro, index, nil, nil, body)
     if ok then db.macroBody = writtenMacro(body) end
     return ok and "ok" or "failed"

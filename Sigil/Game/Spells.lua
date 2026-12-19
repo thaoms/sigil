@@ -39,6 +39,8 @@ function Game.scanSpells()
   end
   Game.flags = nil
   Game.detectUnsealedWrath()
+  if Game.tracker then Game.tracker.unsealedWrath = Game.unsealedWrath ~= false end
+  Game.manaAt = nil
   Game.buildProbes()
 end
 
@@ -119,7 +121,8 @@ function Game.manaLevel()
     short = plain(short)
     if short ~= nil then probes[#probes + 1] = { cost = p.cost, affordable = not short } end
   end
-  local weave = (Game.cost.command or 0) + (Game.cost.righteousness or Game.cost.command or 0)
+  local primary, secondary = ns.Engine.pair(Game.knownFlags(), ns.db or {})
+  local weave = (primary and Game.cost[primary] or 0) + (secondary and Game.cost[secondary] or 0)
   local level, floor, ceiling = Mana.level(probes, { weave = weave, attack = Game.cost.holy_strike or 0 }, Game.lastLevel)
   Game.lastLevel, Game.manaFloor, Game.manaCeiling = level, floor, ceiling
   return level
@@ -157,6 +160,7 @@ end
 -- target: otherwise a client that always says "yes" would light the mark
 -- all fight. Remembered per character. (As the Paladin Toolkit does.)
 function Game.howUsable(liveTarget)
+  if not liveTarget then return nil end
   local usable = Game.usable("how")
   if usable == false and liveTarget and not ns.db.howGate then
     ns.db.howGate = true
@@ -191,7 +195,7 @@ function Game.exorcismUsable(liveTarget)
     end
   end
   if not EXORCISABLE[id] then return false end
-  return Game.usable("exorcism") ~= false
+  return Game.usable("exorcism") == true
 end
 
 -- true when off cooldown (the global cooldown doesn't count), nil when unknown
@@ -203,7 +207,9 @@ function Game.ready(key)
   local active = field(info, "isActive")
   if active == nil then return nil end
   if not active then return true end
-  return field(info, "isOnGCD") == true
+  local gcd = field(try(C_Spell.GetSpellCooldown, Data.GCD_SPELL), "isActive")
+  if gcd ~= false then return nil end
+  return false
 end
 
 local FLAG_KEYS = { "command", "righteousness", "wisdom", "light", "justice", "crusader", "consecration", "hoj", "how", "exorcism" }

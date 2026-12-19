@@ -397,7 +397,7 @@ end
 
 local function cueToken(d, db)
   if db.cueTrigger == "twist" then
-    if (d.stacks or 0) >= 3 and d.stored and d.stored == d.seal then return "twist:" .. d.stored end
+    if d.twistReady then return "twist:" .. d.stored end
     return nil
   end
   return d.main.urgent and d.main.id or nil
@@ -497,6 +497,8 @@ function Halo.render(d, demo)
     return
   end
   local wanted = db.aura ~= "any" and Game.known[db.aura] and Game.name(db.aura) or nil
+  if d.marks.sealUncertain then marks[#marks + 1] = "Check your active seal" end
+  if d.marks.stackUncertain then marks[#marks + 1] = "Swap calls are estimates" end
   if d.marks.aura then marks[#marks + 1] = wanted and ("No aura: cast " .. wanted) or "No aura active" end
   if d.marks.auraWrong and wanted then marks[#marks + 1] = "Switch to " .. wanted end
   if d.marks.blessing then marks[#marks + 1] = "No blessing" end

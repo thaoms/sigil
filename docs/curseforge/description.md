@@ -1,6 +1,6 @@
 Sigil tells a Retribution Paladin which seal to press and when. It never presses anything for you.
 
-I built it for my own paladin. It works well for me solo and in parties; dungeons and raids are untested.
+I built it for my own paladin. Earlier versions were tested solo and in parties; version 0.7.1 has been tested in a simulator, not yet in live WoW. Dungeons and raids are untested.
 
 ## What you get
 
@@ -23,9 +23,10 @@ A setup window opens on your first login. It shows which buttons Sigil uses and 
 
 ## Good to know
 
-- WoW Forever hides buffs, mana and damage from addons in combat. The stack arcs on the halo are drawn by the game itself, so they always show your real stacks
-- Sigil can't read that number, so it decides when to swap from its own count of your swings. It checks itself against the real buff after every fight. Solo this has been right every time for me. In a group it can be a swing off now and then, because it can't tell your misses from other players'; the arcs show the truth
-- If you enable the Cooldown Manager and track Unsealed Wrath and Seals there, Sigil uses that to correct its count during a fight
+- WoW Forever hides buffs, mana and damage from addons in combat. When supported, the game draws the stack arcs from your real stacks; otherwise they show Sigil's estimate
+- Sigil decides when to swap from its own count of your swings and checks the real buff after each fight when it can. In a group, it can't tell your misses from other players', so it warns that swap calls are estimates
+- If you track Unsealed Wrath and Seals in the Cooldown Manager, Sigil warns when its estimate disagrees with the manager
+- After a reload in combat, Sigil warns when it doesn't know your active seal. Early seal removal can also go unnoticed while the game hides buffs
 - Sigil's own text is in English. It finds spells by their ID, not their name, but other client languages are untested
 - Retribution only
 

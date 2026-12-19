@@ -57,6 +57,8 @@ function Game.report()
   end
   local t = Game.tracker
   add("counted: seal %s stacks %s x%d swing speed %s", tostring(t.seal), tostring(t.stored), t.stacks, tostring(t.swingSpeed))
+  add("state: seal known %s, seal uncertain %s, stacks uncertain %s",
+    tostring(t.sealKnown), tostring(Game.sealUncertain == true), tostring(Game.stackUncertain == true))
   end)
   section(function()
   add("aura form %s enemies %s creature %s", describe(try(GetShapeshiftForm)), tostring(Game.enemies()), describe(select(2, try(UnitCreatureType, "target"))))
@@ -74,7 +76,7 @@ function Game.report()
   add("cooldown manager: %s", #shown > 0 and table.concat(shown, ", ") or "no Sigil-relevant buttons found")
   add("cooldown manager stacks: agree %d, shows down while counted %d, shows up while none counted %d", c.echoAgree, c.echoDown, c.echoUp)
   add("cooldown manager seal: agree %d, shows down while counted %d, shows up while none counted %d", c.sealAgree, c.sealDown, c.sealUp)
-  add("cooldown manager corrections made: %d", c.fixes or 0)
+  add("count corrections made: %d", c.fixes or 0)
   if ns.Native then add("game-drawn stacks: %s", ns.Native.status) end
   local both, single = Game.compareLines()
   for _, line in ipairs(both) do add("kill time %s", line) end
