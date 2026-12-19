@@ -22,6 +22,7 @@ function Tracker.new()
   t.stacks = 0
   t.gcdEnd = 0
   t.unsealedWrath = true
+  t.sealKnown = false
   return t
 end
 
@@ -41,6 +42,8 @@ end
 function Tracker:castSeal(seal, now)
   self:expire(now)
   self.seal = seal
+  self.sealKnown = true
+  self.sealCastAt = now
   self.sealExpires = now + Tracker.SEAL_DURATION
   self.gcdEnd = now + Tracker.GCD
 end
@@ -115,7 +118,9 @@ end
 -- Out of combat the game's own buff list is readable: adopt it.
 function Tracker:sync(real, now)
   if real.seal ~= nil then
+    if real.seal ~= self.seal then self.sealCastAt = nil end
     self.seal = real.seal or nil
+    self.sealKnown = true
     self.sealExpires = real.seal and (real.sealExpires or now + Tracker.SEAL_DURATION) or nil
   end
   if real.stacks ~= nil then
@@ -131,6 +136,7 @@ function Tracker:snapshot(now, into)
   self:expire(now)
   local s = into or {}
   s.seal = self.seal
+  s.sealKnown = self.sealKnown
   s.sealRemains = self.seal and math.max(0, self.sealExpires - now) or 0
   s.stored = self.stored
   s.stacks = self.stacks

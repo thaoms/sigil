@@ -17,7 +17,7 @@ end
 local ALL = { command = true, righteousness = true, wisdom = true, consecration = true, hoj = true }
 local function view(t, extra)
   local v = t:snapshot(extra.now)
-  v.combat, v.target, v.known = true, true, ALL
+  v.combat, v.target, v.known, v.sealKnown = true, true, ALL, true
   for k, x in pairs(extra) do v[k] = x end
   return v
 end
@@ -219,6 +219,36 @@ test("cannot afford the seal: keep attacking", function()
   eq(d.main.id, "attack"); eq(d.broke, true)
 end)
 
+test("unknown seal does not produce a no-seal call", function()
+  local t = Tracker.new()
+  local v = t:snapshot(0)
+  v.combat, v.target, v.known = true, true, ALL
+  local d = Engine.decide(v, {})
+  eq(d.main.id, "attack")
+  eq(d.marks.sealUncertain, true)
+  t:sync({ seal = false }, 0)
+  v = t:snapshot(0)
+  v.combat, v.target, v.known = true, true, ALL
+  eq(Engine.decide(v, {}).main.id, "command")
+  t:castSeal("righteousness", 1)
+  eq(t:snapshot(1).sealKnown, true)
+  v = view(t, { now = 2, sealUncertain = true, stored = "righteousness", stacks = 3 })
+  d = Engine.decide(v, { pattern = "even" })
+  eq(d.main.id, "attack")
+  eq(d.next, nil)
+  eq(d.marks.sealUncertain, true)
+end)
+
+test("group and disputed stack counts are labelled as estimates", function()
+  local t = Tracker.new()
+  t:castSeal("command", 0)
+  local v = view(t, { now = 1, inGroup = true })
+  eq(Engine.decide(v, {}).marks.stackUncertain, true)
+  eq(Engine.decide(v, { weave = false }).marks.stackUncertain, nil)
+  v.inGroup, v.stackUncertain = false, true
+  eq(Engine.decide(v, {}).marks.stackUncertain, true)
+end)
+
 test("a seal the player picked on purpose is left alone", function()
   local t = Tracker.new()
   t:castSeal("justice", 0)
@@ -290,6 +320,34 @@ test("execute spells can replace the main call", function()
   out = Engine.decide(view(t, base), { howPlacement = "side", exorcismPlacement = "main" })
   eq(out.main.id, "exorcism")
   eq(out.side[1], "how")
+end)
+
+test("execute spells need a target and a known ready cooldown", function()
+  local t = Tracker.new()
+  t:castSeal("command", 0)
+  local known = { command = true, righteousness = true, how = true, exorcism = true }
+  local v = view(t, { now = 2, known = known, usable = { how = true, exorcism = true }, ready = {} })
+  local settings = { howPlacement = "main", exorcismPlacement = "main" }
+  eq(Engine.decide(v, settings).main.id, "attack")
+  v.ready.how, v.ready.exorcism = true, true
+  v.target = false
+  eq(Engine.decide(v, settings).main.id, "attack")
+  v.target = true
+  eq(Engine.decide(v, settings).main.id, "how")
+end)
+
+test("three-stack sound eligibility requires an available twist", function()
+  local t = Tracker.new()
+  t:castSeal("command", 0)
+  t:swing(1, 3.3); t:swing(4.3, 3.3); t:swing(7.6, 3.3)
+  local v = view(t, { now = 8 })
+  eq(Engine.decide(v, {}).twistReady, true)
+  eq(Engine.decide(v, { weave = false }).twistReady, false)
+  eq(Engine.decide(v, { secondary = "none" }).twistReady, false)
+  v.manaLevel = 2
+  eq(Engine.decide(v, {}).twistReady, false)
+  v.manaLevel, v.afford = 3, { righteousness = false }
+  eq(Engine.decide(v, {}).twistReady, false)
 end)
 
 test("out of combat with no target: idle, drink mark when low", function()

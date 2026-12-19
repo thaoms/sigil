@@ -66,6 +66,7 @@ function Engine.decide(view, settings)
 
   local function seals()
     if not primary then return nil end
+    if view.sealKnown == false or view.sealUncertain then return nil end
     local expiring = seal and (view.sealRemains or 99) < REFRESH_BEFORE
 
     if level == EMPTY and useWisdom then
@@ -137,6 +138,8 @@ function Engine.decide(view, settings)
     main = nil
     out.broke = true
   end
+  out.twistReady = main and main.urgent and seal and main.id ~= seal and weave
+    and (main.id == primary or main.id == secondary) and stored == seal and stacks >= 3 or false
 
   if main then
     out.main = main
@@ -146,6 +149,8 @@ function Engine.decide(view, settings)
     local why = "Keep attacking."
     if out.broke then
       why = "Not enough mana for a seal. Keep attacking."
+    elseif view.sealKnown == false or view.sealUncertain then
+      why = "Check your active seal."
     elseif weave and stacks > 0 and ((seal == secondary and stored == primary) or (seal == primary and stored == secondary)) then
       why = "Your next swing releases the stacks."
     elseif weave and level == COMFORTABLE and (seal == primary or (seal == secondary and settings.pattern == "even")) then
@@ -161,7 +166,7 @@ function Engine.decide(view, settings)
   end
 
   -- what comes after the current call, for the small preview orb
-  if weave and level == COMFORTABLE and active then
+  if weave and level == COMFORTABLE and active and view.sealKnown ~= false and not view.sealUncertain then
     if out.main.id == "attack" and seal == primary and stored == primary and stacks == 2 then
       out.next = secondary
     elseif settings.pattern == "even" then
@@ -172,10 +177,10 @@ function Engine.decide(view, settings)
   end
 
   if view.combat then
-    local howReady = settings.howCue ~= false and known.how and view.usable and view.usable.how == true
-      and (view.ready and view.ready.how) ~= false and afford.how ~= false
-    local exorcismReady = settings.exorcismCue ~= false and known.exorcism and view.usable and view.usable.exorcism == true
-      and (view.ready and view.ready.exorcism) ~= false and afford.exorcism ~= false
+    local howReady = view.target and settings.howCue ~= false and known.how and view.usable and view.usable.how == true
+      and ready.how == true and afford.how ~= false
+    local exorcismReady = view.target and settings.exorcismCue ~= false and known.exorcism and view.usable and view.usable.exorcism == true
+      and ready.exorcism == true and afford.exorcism ~= false
     -- Hammer of Wrath only works on a low target, so it can't be in the
     -- Attack macro: a failed cast there would stop Holy Strike.
     if howReady and settings.howPlacement ~= "main" then
@@ -210,6 +215,8 @@ function Engine.decide(view, settings)
     if view.auraWrong then out.marks.auraWrong = true end
     if view.blessingMissing then out.marks.blessing = true end
   end
+  if active and (view.sealKnown == false or view.sealUncertain) then out.marks.sealUncertain = true end
+  if view.stackUncertain or (view.combat and view.inGroup and weave) then out.marks.stackUncertain = true end
   -- Without Seal of Wisdom the blessing is the only way to recover in a fight,
   -- unless the player turned low-mana help off.
   local wantBlessing = level == EMPTY and recover ~= "off" and (not useWisdom or recover == "both")

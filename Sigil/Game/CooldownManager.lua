@@ -1,12 +1,5 @@
--- The game's Cooldown Manager. Its buttons carry one readable bit per
--- tracked buff: up or down. In live fights it agreed with Sigil's own count
--- in over 2,000 checks, so it is trusted for two corrections, each after two
--- readings in a row a quarter of a second apart. When it says a buff is gone
--- while Sigil still counts it, Sigil drops it. When it says stacks are up
--- while Sigil counts none, Sigil counts one copy of the active seal: the bit
--- can't say how many, and one is the least there can be.
+-- Compare the game's Cooldown Manager bits with Sigil's estimated state.
 local _, ns = ...
-local Tracker = ns.Tracker
 local Game = ns.Game
 local plain, issecret = Game.plain, Game.issecret
 
@@ -57,36 +50,37 @@ function Game.watchCooldownManager(now)
       Game.log("cooldown manager: stacks shown %s, counted x%d", state.echo and "up" or "down", t.stacks)
     end
     c.lastEcho = state.echo
-    -- stacks exist but Sigil counts none: at least one copy is stored
-    if state.echo and not mine and t.seal and t.seal ~= "crusader" then
+    if state.echo and not mine then
       c.echoUpRun = (c.echoUpRun or 0) + 1
-      if c.echoUpRun >= 2 then
-        t.stored, t.stacks, t.stacksExpire = t.seal, 1, now + Tracker.STACK_DURATION
-        c.fixes = (c.fixes or 0) + 1
-        c.echoUpRun = 0
-        Game.log("cooldown manager drift: stacks exist, counted none; now %s x1", tostring(t.seal))
-      end
     else
       c.echoUpRun = 0
     end
     if mine and not state.echo then
       c.echoDownRun = (c.echoDownRun or 0) + 1
-      if c.echoDownRun >= 2 then
-        Game.log("cooldown manager drift: stacks are gone, dropping counted x%d", t.stacks)
-        t.stacks, t.stored, t.stacksExpire, t.undo = 0, nil, nil, nil
-        c.fixes = (c.fixes or 0) + 1
-        c.echoDownRun = 0
-      end
     else
       c.echoDownRun = 0
     end
+    if (c.echoUpRun >= 2 or c.echoDownRun >= 2) and not Game.stackUncertain then
+      Game.stackUncertain = true
+      Game.log("cooldown manager drift: stack state disagrees with the estimate")
+    end
+  else
+    c.echoUpRun, c.echoDownRun = 0, 0
   end
   if state.seal ~= nil then
     local mine = t.seal ~= nil
     if mine == state.seal then c.sealAgree = c.sealAgree + 1
     elseif mine then c.sealDown = c.sealDown + 1
     else c.sealUp = c.sealUp + 1 end
-    -- why: the Cooldown Manager can be absent or briefly unreadable, so only cast events and real auras clear a seal
+    local settledSeal = not t.sealCastAt or now - t.sealCastAt >= 0.8
+    if mine and not state.seal and settledSeal then
+      c.sealDownRun = (c.sealDownRun or 0) + 1
+      if c.sealDownRun >= 2 then Game.sealUncertain = true end
+    else
+      c.sealDownRun = 0
+      if state.seal then Game.sealUncertain = nil end
+    end
+  else
     c.sealDownRun = 0
   end
 end

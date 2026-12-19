@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.1
+
+- Improve combat recommendation reliability (no-issue)
+- Preserve existing player-created Attack macros unless explicitly reset
+- Warn when seal or stack state is uncertain, and keep group swap estimates labelled
+- Retry unavailable buff reads instead of treating them as missing buffs
+- Fix talent changes, seal-pair mana estimates, target changes, cooldown checks, demo access and three-stack sound eligibility
+
+Known limits:
+
+- This version has been tested in the simulator, not yet in live WoW.
+- Group swap calls are estimates; early seal removal can go unnoticed when combat buffs are hidden.
+
 ## 0.7.0
 
 From player feedback on CurseForge:

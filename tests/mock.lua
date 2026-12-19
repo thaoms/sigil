@@ -340,12 +340,17 @@ do
   local oldTrigger, oldCue, oldKeys, oldNext, oldSide =
     ns.db.cueTrigger, ns.db.cue, ns.db.showKeys, ns.db.showNext, ns.db.showSide
   ns.db.cue, ns.db.cueTrigger = "ping", "twist"
-  ns.Halo.render({ main = { id = "righteousness", why = "Swap.", urgent = true }, seal = "command",
-    stored = "command", stacks = 2, side = {}, marks = {} })
+  local function twist(stacks, settings)
+    return ns.Engine.decide({ combat = true, target = true, seal = "command", sealRemains = 20,
+      stored = "command", stacks = stacks, manaLevel = 3, known = { command = true, righteousness = true } }, settings or {})
+  end
+  f.lastCue = nil
+  ns.Halo.render(twist(2))
   expect("twist sound does not play on the seal call at two stacks", plays, 0)
-  ns.Halo.render({ main = { id = "righteousness", why = "Swap.", urgent = true }, seal = "command",
-    stored = "command", stacks = 3, side = {}, marks = {} })
+  ns.Halo.render(twist(3))
   expect("twist sound plays when the third stack is ready", plays, 1)
+  ns.Halo.render(twist(3, { weave = false }))
+  expect("twist sound does not play while weaving is off", plays, 1)
   ns.db.showKeys, ns.db.showNext, ns.db.showSide = false, false, false
   ns.Halo.render({ main = { id = "command", why = "No seal.", urgent = true }, stacks = 0,
     next = "righteousness", side = { "exorcism" }, marks = {} })
@@ -514,8 +519,10 @@ expect("cooldown manager button found", ns.Game.cdm.found[200341], "BuffIconCool
 ns.Game.tracker.seal, ns.Game.tracker.sealExpires = "command", clock + 30
 sealItem.auraInstanceID = nil; tick(0.8)
 expect("a down seal bit never erases the counted seal", ns.Game.tracker.seal, "command")
+expect("a persistent seal disagreement is marked uncertain", ns.Game.sealUncertain, true)
 sealItem.auraInstanceID = SECRET
 echoItem.auraInstanceID = SECRET; tick(0.6)
+expect("a matching seal signal clears the uncertainty", ns.Game.sealUncertain, nil)
 expect("a secret instance id reads as up", ns.Game.readCooldownManager().echo, true)
 local stackFs = widget("FontString"); stackFs.text = SECRET
 echoItem.Applications = setmetatable({ Applications = stackFs }, { __index = function() return nil end })
@@ -529,7 +536,8 @@ echoItem.auraInstanceID = SECRET; tick(0.6)
 ns.Game.tracker.stacks, ns.Game.tracker.stored = 0, nil
 fire("PLAYER_SWING", 3.3, 0); ns.Game.tracker.stacks, ns.Game.tracker.stored = 0, nil
 tick(1.5)
-expect("stacks shown, none counted: set to one", ns.Game.tracker.stacks, 1)
+expect("stacks shown, none counted: don't guess the seal or count", ns.Game.tracker.stacks, 0)
+expect("a persistent stack disagreement is marked uncertain", ns.Game.stackUncertain, true)
 -- a Seal of Command extra hit while Righteousness is up and Sigil saw no release
 cast(21084); tick(0.2)
 ns.Game.tracker.stored, ns.Game.tracker.stacks = "righteousness", 2
@@ -696,6 +704,8 @@ do
   expect("demo playing", ns.demo ~= nil, true)
   world.combat = true; fire("PLAYER_REGEN_DISABLED")
   expect("a fight stops the demo", ns.demo, nil)
+  SlashCmdList.SIGIL("demo")
+  expect("the demo cannot start during a fight", ns.demo, nil)
   world.combat = false; fire("PLAYER_REGEN_ENABLED")
 end
 
@@ -781,6 +791,11 @@ do
   expect("and not rewritten", world.macros.SigilAttack, mine)
   SlashCmdList.SIGIL("macro reset")
   expect("macro reset puts Sigil's version back", world.macros.SigilAttack, ns.Game.macroBody())
+  world.macros.SigilAttack, ns.db.macroBody = mine, nil
+  expect("a pre-existing macro with no saved owner is protected", ns.Game.ensureMacro(), "custom")
+  expect("a pre-existing macro is not overwritten", world.macros.SigilAttack, mine)
+  SlashCmdList.SIGIL("macro reset")
+  expect("explicit reset can replace the pre-existing macro", world.macros.SigilAttack, ns.Game.macroBody())
 end
 
 -- the player's own Exorcism macro is not the Attack key
@@ -925,6 +940,175 @@ expect("a humanoid", ns.Game.view().usable.exorcism, false)
 world.creature = { nil, nil }
 expect("still a humanoid once hidden", ns.Game.view().usable.exorcism, false)
 world.guid, world.creature = nil, nil
+
+-- A failed buff lookup must not be interpreted as a missing seal.
+do
+  local oldAura, oldLog = C_UnitAuras.GetPlayerAuraBySpellID, SigilCharDB.log
+  local oldCommand, oldRighteousness = world.auras[20915], world.auras[21084]
+  world.combat, ns.Game.inCombat = false, false
+  ns.Game.compareDue, ns.Game.swingAt = nil, nil
+  ns.Game.tracker:castSeal("command", clock)
+  C_UnitAuras.GetPlayerAuraBySpellID = function() error("aura read failed") end
+  SigilCharDB.log = {}
+  ns.Game.syncBuffs()
+  expect("failed aura lookup preserves the tracked seal", ns.Game.tracker.seal, "command")
+  expect("failed aura lookup marks the seal unknown", ns.Game.tracker.sealKnown, false)
+  expect("failed aura lookup is logged", #SigilCharDB.log, 1)
+  C_UnitAuras.GetPlayerAuraBySpellID = oldAura
+  world.auras[20915], world.auras[21084] = nil, { expirationTime = clock + 20 }
+  ns.Game.auraRetryAt = clock + 1
+  ns.Game.view()
+  expect("buff read retry waits for its interval", ns.Game.tracker.sealKnown, false)
+  clock = clock + 1
+  ns.Game.view()
+  expect("a later successful read restores the real seal", ns.Game.tracker.seal, "righteousness")
+  expect("a later successful read clears the failure", ns.Game.auraReadFailed, nil)
+  local oldSecret = C_Secrets.ShouldAurasBeSecret
+  C_Secrets.ShouldAurasBeSecret = function() return true end
+  ns.Game.syncBuffs()
+  expect("temporarily secret buffs leave the seal unknown", ns.Game.tracker.sealKnown, false)
+  expect("temporarily secret buffs are queued for retry", ns.Game.buffReadPending, true)
+  C_Secrets.ShouldAurasBeSecret = oldSecret
+  ns.Game.auraRetryAt = nil; ns.Game.view()
+  expect("the seal becomes known when buffs are readable again", ns.Game.tracker.sealKnown, true)
+  C_Secrets.ShouldAurasBeSecret = function() return nil end
+  ns.Game.syncBuffs()
+  expect("an unknown aura restriction is not treated as readable", ns.Game.tracker.sealKnown, false)
+  C_Secrets.ShouldAurasBeSecret = oldSecret
+  ns.Game.auraRetryAt = nil; ns.Game.view()
+  expect("aura reads recover after an unknown restriction", ns.Game.tracker.sealKnown, true)
+  world.auras[20915], world.auras[21084], SigilCharDB.log = oldCommand, oldRighteousness, oldLog
+end
+
+-- Group recommendations stay available, but are explicitly estimates.
+do
+  local oldSay, oldCombat, oldGroup, oldViewer = ns.say, ns.Game.inCombat, world.inGroup, BuffIconCooldownViewer
+  local oldWorldCombat, oldWeave, oldWarning = world.combat, ns.db.weave, ns.Game.groupWarned
+  local oldSealWarning, oldStackWarning, oldUncertain = ns.Game.sealWarned, ns.Game.stackWarned, ns.Game.stackUncertain
+  local messages = {}
+  ns.say = function(message) messages[#messages + 1] = message end
+  world.combat, ns.Game.inCombat, world.inGroup, ns.db.weave = true, true, true, true
+  BuffIconCooldownViewer, ns.Game.groupWarned, ns.Game.stackUncertain = nil, nil, nil
+  ns.Game.sealWarned, ns.Game.stackWarned = true, true
+  local d = ns.Engine.decide(ns.Game.view(), ns.db)
+  expect("group swap calls are labelled as estimates", d.marks.stackUncertain, true)
+  expect("group warning is shown in chat", #messages, 1)
+  ns.Game.view()
+  expect("group warning is only shown once per fight", #messages, 1)
+  ns.say, ns.Game.inCombat, world.inGroup, BuffIconCooldownViewer = oldSay, oldCombat, oldGroup, oldViewer
+  world.combat, ns.db.weave, ns.Game.groupWarned = oldWorldCombat, oldWeave, oldWarning
+  ns.Game.sealWarned, ns.Game.stackWarned, ns.Game.stackUncertain = oldSealWarning, oldStackWarning, oldUncertain
+end
+
+-- A reload during combat cannot read a seal that was cast before the reload.
+do
+  local oldTracker, oldCombat = ns.Game.tracker, ns.Game.inCombat
+  ns.Game.tracker = ns.Tracker.new()
+  ns.Game.inCombat, world.combat = true, true
+  local v = ns.Game.view()
+  local d = ns.Engine.decide(v, ns.db)
+  expect("combat reload leaves the active seal unknown", v.sealKnown, false)
+  expect("combat reload warns instead of calling a missing seal", d.marks.sealUncertain, true)
+  ns.Game.tracker:castSeal("command", clock)
+  expect("casting a seal restores known state", ns.Game.tracker.sealKnown, true)
+  ns.Game.tracker, ns.Game.inCombat, world.combat = oldTracker, oldCombat, false
+end
+
+-- Missing Cooldown Manager readings must break a run of disagreements.
+do
+  local oldViewer, oldCdm, oldCombat, oldSwing = BuffIconCooldownViewer, ns.Game.cdm, ns.Game.inCombat, ns.Game.swingAt
+  local oldTracker, oldUncertain = ns.Game.tracker, ns.Game.stackUncertain
+  ns.Game.cdm = { polls = 0, found = {}, echoAgree = 0, echoDown = 0, echoUp = 0, sealAgree = 0, sealDown = 0, sealUp = 0 }
+  ns.Game.tracker = ns.Tracker.new()
+  ns.Game.tracker:castSeal("command", clock)
+  ns.Game.tracker.stacks, ns.Game.tracker.stored = 3, "command"
+  ns.Game.inCombat, ns.Game.swingAt, ns.Game.stackUncertain = true, nil, nil
+  local echo = { cooldownID = 200341 }
+  BuffIconCooldownViewer = widget("Frame")
+  function BuffIconCooldownViewer:GetChildren() return echo end
+  local viewer = BuffIconCooldownViewer
+  ns.Game.watchCooldownManager(clock)
+  BuffIconCooldownViewer = nil; clock = clock + 0.3; ns.Game.watchCooldownManager(clock)
+  BuffIconCooldownViewer = viewer; clock = clock + 0.3; ns.Game.watchCooldownManager(clock)
+  expect("an unavailable reading breaks the disagreement sequence", ns.Game.stackUncertain, nil)
+  expect("a down signal does not erase the stack estimate", ns.Game.tracker.stacks, 3)
+  clock = clock + 0.3; ns.Game.watchCooldownManager(clock)
+  expect("two consecutive disagreements mark the estimate uncertain", ns.Game.stackUncertain, true)
+  expect("persistent disagreement still does not erase stacks", ns.Game.tracker.stacks, 3)
+  local seal = { cooldownID = 200339 }
+  function viewer:GetChildren() return seal end
+  ns.Game.tracker:castSeal("command", clock)
+  ns.Game.sealUncertain = nil
+  clock = clock + 0.3; ns.Game.watchCooldownManager(clock)
+  clock = clock + 0.3; ns.Game.watchCooldownManager(clock)
+  expect("a newly cast seal is allowed time to appear", ns.Game.sealUncertain, nil)
+  clock = clock + 0.3; ns.Game.watchCooldownManager(clock)
+  clock = clock + 0.3; ns.Game.watchCooldownManager(clock)
+  expect("a persistent seal disagreement is marked uncertain after settling", ns.Game.sealUncertain, true)
+  ns.Game.sealUncertain = nil
+  BuffIconCooldownViewer, ns.Game.cdm, ns.Game.inCombat, ns.Game.swingAt = oldViewer, oldCdm, oldCombat, oldSwing
+  ns.Game.tracker, ns.Game.stackUncertain = oldTracker, oldUncertain
+end
+
+-- Talent changes update the tracker as well as the recommendation engine.
+do
+  local oldTalents, oldTraits = C_ClassTalents, C_Traits
+  local oldKnown = world.known[ns.Data.UNSEALED_WRATH]
+  ns.Game.tracker.unsealedWrath = false
+  world.known[ns.Data.UNSEALED_WRATH] = true
+  ns.Game.scanSpells()
+  expect("learning the talent enables tracking without reload", ns.Game.tracker.unsealedWrath, true)
+  world.known[ns.Data.UNSEALED_WRATH] = nil
+  C_ClassTalents = { GetActiveConfigID = function() return 1 end }
+  C_Traits = {
+    GetConfigInfo = function() return { treeIDs = { 1 } } end,
+    GetTreeNodes = function() return { 1 } end,
+    GetNodeInfo = function() return { entryIDs = { 1 }, ranksPurchased = 0 } end,
+    GetEntryInfo = function() return { definitionID = 1 } end,
+    GetDefinitionInfo = function() return { spellID = ns.Data.UNSEALED_WRATH } end,
+  }
+  ns.Game.scanSpells()
+  expect("removing the talent disables tracking without reload", ns.Game.tracker.unsealedWrath, false)
+  C_ClassTalents, C_Traits, world.known[ns.Data.UNSEALED_WRATH] = oldTalents, oldTraits, oldKnown
+  ns.Game.scanSpells()
+end
+
+-- Mana thresholds follow the chosen seal pair, not always the default pair.
+do
+  local oldProbes, oldMana, oldPrimary, oldSecondary = ns.Game.probes, world.mana, ns.db.primary, ns.db.secondary
+  world.cost[99991], world.cost[99992] = 300, 500
+  ns.Game.probes = { { id = 20915, cost = 140 }, { id = 99991, cost = 300 }, { id = 99992, cost = 500 } }
+  world.mana, ns.db.primary, ns.db.secondary = 150, "command", "righteousness"
+  ns.Game.manaAt, ns.Game.lastLevel = nil, nil
+  expect("default pair uses its own mana cost", ns.Game.manaLevel(), ns.Mana.EMPTY)
+  ns.db.secondary, ns.Game.manaAt, ns.Game.lastLevel = "wisdom", nil, nil
+  expect("alternate pair uses its own mana cost", ns.Game.manaLevel(), ns.Mana.LOW)
+  ns.Game.probes, world.mana, ns.db.primary, ns.db.secondary = oldProbes, oldMana, oldPrimary, oldSecondary
+  world.cost[99991], world.cost[99992], ns.Game.manaAt, ns.Game.lastLevel = nil, nil, nil, nil
+end
+
+-- A stale target reading and an unknown cooldown must not produce an ability call.
+do
+  local oldGate, oldTarget, oldCooldown = ns.db.howGate, world.target, C_Spell.GetSpellCooldown
+  local oldPlacement = ns.db.howPlacement
+  ns.db.howGate, world.target, world.unusable = true, true, {}
+  world.cooling[29515] = nil
+  expect("execute was usable on the previous target", ns.Game.howUsable(true), true)
+  world.cooling[29515] = clock + 1.5
+  fire("PLAYER_TARGET_CHANGED")
+  expect("target change invalidates cached execute usability", ns.Game.howUsable(true), nil)
+  world.target = false
+  expect("execute is not usable without a target", ns.Game.howUsable(false), nil)
+  C_Spell.GetSpellCooldown = function(id)
+    if id == 24275 then return { isActive = true, isOnGCD = true } end
+    return { isActive = false }
+  end
+  expect("active spell cooldown is not considered ready from stale isOnGCD", ns.Game.ready("how"), false)
+  C_Spell.GetSpellCooldown = function() return nil end
+  expect("unreadable spell cooldown is unknown", ns.Game.ready("how"), nil)
+  C_Spell.GetSpellCooldown, world.target, ns.db.howGate, ns.db.howPlacement = oldCooldown, oldTarget, oldGate, oldPlacement
+  world.cooling[29515], world.unusable = nil, {}
+end
 
 for _, line in ipairs(SigilCharDB.log) do
   if line:find("error") then failed = failed + 1; out("LOGGED " .. line) end

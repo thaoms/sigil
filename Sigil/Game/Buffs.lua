@@ -3,19 +3,30 @@
 local _, ns = ...
 local Data = ns.Data
 local Game = ns.Game
-local plain, field, try = Game.plain, Game.field, Game.try
+local plain, field, try, issecret = Game.plain, Game.field, Game.try, Game.issecret
 local C_Spell, C_UnitAuras = C_Spell or {}, C_UnitAuras or {}
 
 local function aurasReadable()
   if Game.inCombat then return false end
-  local secret = try(C_Secrets and C_Secrets.ShouldAurasBeSecret)
-  return plain(secret) ~= true
+  local check = C_Secrets and C_Secrets.ShouldAurasBeSecret
+  if not check then return true end
+  local ok, secret = pcall(check)
+  if not ok or issecret(secret) or type(secret) ~= "boolean" then
+    if not Game.auraReadFailed then Game.log("error: could not check whether auras are readable") end
+    Game.auraReadFailed = true
+    return false
+  end
+  return not secret
 end
 
 local function playerBuff(id)
-  local aura = try(C_UnitAuras.GetPlayerAuraBySpellID, id)
-  if type(aura) ~= "table" then return nil end
-  return aura
+  local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+  if not ok or issecret(aura) or (aura ~= nil and type(aura) ~= "table") then
+    if not Game.auraReadFailed then Game.log("error: could not read player auras") end
+    Game.auraReadFailed = true
+    return nil, false
+  end
+  return aura, true
 end
 
 -- Reads the real seal, stacks and blessing. Returns nil when not readable.
@@ -24,7 +35,8 @@ function Game.readBuffs()
   local real = { seal = false, stacks = 0 }
   for key in pairs(Data.SEALS) do
     for _, id in ipairs(Data.spells[key]) do
-      local aura = playerBuff(id)
+      local aura, ok = playerBuff(id)
+      if not ok then return nil end
       if aura then
         real.seal = key
         real.sealExpires = field(aura, "expirationTime")
@@ -32,7 +44,8 @@ function Game.readBuffs()
     end
   end
   for key, id in pairs(Data.echo) do
-    local aura = playerBuff(id)
+    local aura, ok = playerBuff(id)
+    if not ok then return nil end
     if aura then
       real.stored = key
       real.stacks = math.max(1, field(aura, "applications") or 1)
@@ -53,7 +66,7 @@ function Game.readBuffs()
     real.blessing = true
   end
   local seen = 0
-  pcall(function()
+  local listed = pcall(function()
     for i = 1, 40 do
       local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
       if not aura then break end
@@ -65,12 +78,14 @@ function Game.readBuffs()
     end
   end)
   -- No buff could be listed at all: ask for each blessing by ID instead.
-  if seen == 0 then
+  if not listed or seen == 0 then
     for id in pairs(Data.BLESSING) do
-      local aura = playerBuff(id)
+      local aura, ok = playerBuff(id)
+      if not ok then return nil end
       if aura then found(aura) end
     end
   end
+  Game.auraReadFailed = nil
   return real
 end
 
@@ -94,7 +109,14 @@ function Game.syncBuffs()
     end
   end
   local real = Game.readBuffs()
-  if not real then return end
+  if not real then
+    if not Game.inCombat then
+      Game.buffReadPending = true
+      Game.tracker.sealKnown = false
+    end
+    return
+  end
+  Game.buffReadPending = nil
   local compare = Game.compareDue
   Game.compareDue = nil
   local now = GetTime()
@@ -117,6 +139,7 @@ function Game.syncBuffs()
     end
   end
   t:sync(real, now)
+  Game.sealUncertain, Game.stackUncertain = nil, nil
   Game.blessing = real.blessing
   Game.blessingExpires = real.blessing and real.blessingExpires or nil
 end

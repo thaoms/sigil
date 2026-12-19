@@ -23,6 +23,10 @@ local DEMO = {
 -- The options window plays the demo as a preview of the halo: that one
 -- starts and stops without a word in chat.
 function ns.startDemo(preview)
+  if ns.Game.inCombat then
+    if not preview then ns.say("The demo is unavailable during combat.") end
+    return
+  end
   ns.demo = { step = 0, untilTime = 0, keys = DEMO_KEYS, preview = preview or nil }
   if not preview then ns.say("Demo playing. Type /sigil demo again to stop.") end
   if ns.refreshSetup then ns.refreshSetup() end
@@ -177,8 +181,7 @@ local function command(msg)
       print("  /sigil compare reset clears the list.")
     end
   elseif word == "macro" and rest == "reset" then
-    db.macroBody = nil
-    ns.Game.macroState = ns.Game.ensureMacro()
+    ns.Game.macroState = ns.Game.ensureMacro(true)
     if ns.refreshSetup then ns.refreshSetup() end
     ns.say(ns.Game.macroState == "ok" and "Attack macro set back to Sigil's version." or "Couldn't change the macro right now. Try again out of combat.")
   elseif word == "macro" then

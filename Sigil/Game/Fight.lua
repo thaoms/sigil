@@ -92,6 +92,7 @@ local function onCast(spellID)
   end
   if Data.SEALS[key] then
     t:castSeal(key, now)
+    Game.sealUncertain, Game.cdm.sealDownRun = nil, 0
     if Game.fight then Game.fight.seals = Game.fight.seals + 1 end
     Game.log("seal %s (id %s)", key, tostring(id))
   elseif Data.cooldowns[key] then
@@ -142,8 +143,8 @@ local function onUnitCombat(unit, action)
   -- Live, your swing's result arrived 0.3 to 1.0 seconds after the swing and
   -- an ability's at the moment of the cast. In a group the target's misses
   -- are mostly other players': in party play every swing undone this way had
-  -- in fact landed. So in a group misses change nothing; the Cooldown Manager
-  -- and the game-drawn arcs still show the real stacks.
+  -- in fact landed. So in a group misses change nothing; the game-drawn arcs
+  -- still show the real stacks when available.
   -- Consecration's hits can miss too, and live one landed a second after
   -- the cast, right in a swing's window, and took back a stack that was real.
   local sinceConsecration = Game.castAt and Game.castAt.consecration and (now - Game.castAt.consecration)
@@ -252,6 +253,7 @@ end
 
 function handlers.PLAYER_REGEN_ENABLED()
   Game.inCombat = false
+  Game.groupWarned, Game.sealWarned, Game.stackWarned = nil, nil, nil
   closeFight()
   Game.compareDue = true
   C_Timer.After(0.6, function()
@@ -267,12 +269,14 @@ end
 -- Where the target can't be identified (dungeons), a new target means a new mark.
 function handlers.PLAYER_TARGET_CHANGED()
   if Game.crusaderMark and Game.crusaderMark.id == "target" then Game.crusaderMark = nil end
+  Game.usableSeen.how, Game.usableSeen.exorcism = nil, nil
 end
 
 -- Dying removes your seal and every stored copy.
 function handlers.PLAYER_DEAD()
   local t = Game.tracker
-  t.seal, t.sealExpires = nil, nil
+  t.seal, t.sealExpires, t.sealCastAt = nil, nil, nil
+  t.sealKnown = true
   t.stacks, t.stored, t.stacksExpire, t.undo = 0, nil, nil, nil
   Game.crusaderMark = nil
   Game.log("died: seal and stacks cleared")
@@ -355,7 +359,6 @@ function Game.start()
   Game.scanSpells()
   Game.scanKeys()
   Game.syncBuffs()
-  Game.tracker.unsealedWrath = Game.unsealedWrath ~= false
 end
 
 -- Learns real cooldown lengths: the moment the game says a spell is ready
@@ -385,6 +388,10 @@ local VIEW = { afford = {}, ready = {}, usable = {} }
 function Game.view()
   local now = GetTime()
   local t = Game.tracker
+  if not Game.inCombat and Game.buffReadPending and (not Game.auraRetryAt or now >= Game.auraRetryAt) then
+    Game.auraRetryAt = now + 1
+    Game.syncBuffs()
+  end
   calibrate(now)
   Game.watchCooldownManager(now)
   local v = t:snapshot(now, VIEW)
@@ -394,6 +401,22 @@ function Game.view()
   elseif gcd == true and v.gcdRemains == 0 then v.gcdRemains = 0.3 end
   v.now = now
   v.combat = Game.inCombat
+  v.inGroup = plain(try(IsInGroup)) == true
+  v.sealUncertain, v.stackUncertain = Game.sealUncertain, Game.stackUncertain
+  if v.combat and v.inGroup and ns.db.weave ~= false and Game.unsealedWrath ~= false and not Game.groupWarned then
+    Game.groupWarned = true
+    if ns.say then ns.say("Swap calls are estimates in groups; check your actual stacks.") end
+  end
+  if v.combat and (not v.sealKnown or v.sealUncertain) and not Game.sealWarned then
+    Game.sealWarned = true
+    if ns.say then ns.say("Active seal uncertain; check your buffs or cast a seal.") end
+  elseif v.sealKnown and not v.sealUncertain then
+    Game.sealWarned = nil
+  end
+  if v.combat and v.stackUncertain and not Game.stackWarned then
+    Game.stackWarned = true
+    if ns.say then ns.say("Stack count uncertain; swap calls are estimates.") end
+  end
   v.target = plain(try(UnitExists, "target")) == true and plain(try(UnitCanAttack, "player", "target")) == true
     and plain(try(UnitIsDead, "target")) ~= true
   v.manaLevel = Game.manaLevel()
