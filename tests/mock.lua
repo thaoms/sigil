@@ -809,6 +809,8 @@ do
   local f = ns.Halo.frame
   local sizes = {}
   f.icon.SetSize = function(_, w) sizes.icon = w end
+  f.stacksFrame.SetSize = function(_, w) sizes.stacks = w end
+  f.swing.SetSize = function(_, w) sizes.swing = w end
   ns.db.quiet = false
   world.combat = true; fire("PLAYER_REGEN_DISABLED")
   ns.Game.tracker.seal, ns.Game.tracker.stacks, ns.Game.tracker.stored = nil, 0, nil
@@ -851,7 +853,16 @@ do
   ns.db.iconSize = "normal"; ns.Options.apply("iconSize")
   expect("the large icon covers the whole disc, which is 144 of the halo's 220 units across", large > 176 * 144 / 220, true)
   expect("the normal icon leaves room for the key number", sizes.icon < large / 2, true)
+  ns.db.iconScale = 0.5; ns.Options.apply("iconScale")
+  local smallIcon = sizes.icon
+  ns.db.stackScale = 1.25; ns.db.swingScale = 0.75
+  ns.Options.apply("stackScale"); ns.Options.apply("swingScale")
+  expect("the icon scales independently", smallIcon < 176 * 64 / 220, true)
+  expect("the stack arcs scale independently", sizes.stacks, 220)
+  expect("the swing ring scales independently", sizes.swing, 132)
+  ns.db.iconScale, ns.db.stackScale, ns.db.swingScale = 1, 1, 1
   f.icon.SetSize = nil
+  f.stacksFrame.SetSize, f.swing.SetSize = nil, nil
 end
 
 -- commands
